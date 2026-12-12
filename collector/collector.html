@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which AI wrote this: collector</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --card: #ffffff; --ink: #1d1c1a; --muted: #6b675f; --line: #e2ddd3;
+    --accent: #2f5d50; --accent-ink: #ffffff; --warn: #9a5b00; --warn-bg: #fff4e0; --bad: #a33a2b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 18px 28px; border-bottom: 1px solid var(--line); display: flex;
+           align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: .2px; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  main { display: grid; grid-template-columns: 330px 1fr; gap: 20px; padding: 20px 28px; max-width: 1400px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  .card + .card { margin-top: 16px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 0 0 10px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input[type=text], select, textarea { width: 100%; font: inherit; color: inherit; background: #fff;
+    border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; }
+  textarea { resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .check { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; font-size: 14px; color: var(--ink); }
+  .check input { margin-top: 4px; }
+  button { font: inherit; border-radius: 7px; border: 1px solid var(--line); background: #fff;
+           padding: 8px 14px; cursor: pointer; color: var(--ink); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .prompt-box { white-space: pre-wrap; background: #faf8f3; border: 1px solid var(--line); border-radius: 8px;
+                padding: 14px 16px; font-size: 16px; line-height: 1.55; }
+  .meta { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .pill { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: #eef2ef; color: var(--accent); }
+  .warn { background: var(--warn-bg); color: var(--warn); border-radius: 7px; padding: 8px 12px; font-size: 13px; margin-top: 8px; }
+  .bad { color: var(--bad); }
+  .progress { height: 6px; background: #ece8df; border-radius: 6px; overflow: hidden; margin: 6px 0 2px; }
+  .progress > div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td, th { text-align: left; padding: 5px 4px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  kbd { font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: #fff; }
+  .hidden { display: none; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff;
+           padding: 8px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Which AI wrote this: manual collector</h1>
+  <span class="sub">For chat apps you can't call through an API. Everything stays in this browser until you export.</span>
+</header>
+
+<main>
+  <aside>
+    <div class="card">
+      <h2>1 · Prompts</h2>
+      <input type="file" id="promptFile" accept=".jsonl,.json,.txt">
+      <div id="promptStatus" class="muted" style="margin-top:6px">No prompts loaded. Pick <code>data/prompts.jsonl</code>.</div>
+      <label class="check"><input type="checkbox" id="coreOnly" checked> Core prompts only (recommended)</label>
+    </div>
+
+    <div class="card">
+      <h2>2 · Session</h2>
+      <label for="app">App</label>
+      <select id="app">
+        <option>Claude.ai</option><option>Gemini app</option><option>ChatGPT</option>
+        <option>DeepSeek</option><option>Mistral Le Chat</option><option>Microsoft Copilot</option>
+        <option>Other</option>
+      </select>
+      <label for="label">Model label (stable short name for the dataset)</label>
+      <input type="text" id="label" placeholder="e.g. claude-opus, gemini-pro-app, chatgpt-free">
+      <label for="shown">Model name exactly as the app shows it</label>
+      <input type="text" id="shown" placeholder="copy it from the model picker">
+      <label for="plan">Plan</label>
+      <select id="plan"><option>free</option><option>paid</option></select>
+
+      <h2 style="margin-top:16px">Before you start</h2>
+      <label class="check"><input type="checkbox" class="rule"> Memory / personalization is OFF in this app</label>
+      <label class="check"><input type="checkbox" class="rule"> No custom instructions or styles are set</label>
+      <label class="check"><input type="checkbox" class="rule"> I'll open a NEW chat for every prompt</label>
+      <label class="check"><input type="checkbox" class="rule"> I'll paste via the app's own copy button and won't edit answers</label>
+    </div>
+
+    <div class="card">
+      <h2>3 · Data</h2>
+      <div class="row">
+        <button id="exportBtn">Export JSONL</button>
+        <button id="importBtn">Import / merge</button>
+        <input type="file" id="importFile" accept=".jsonl" class="hidden">
+      </div>
+      <div id="exportStatus" class="muted" style="margin-top:8px"></div>
+      <table style="margin-top:10px" id="countsTable"><thead><tr><th>Label</th><th>App</th><th class="num">Saved</th></tr></thead><tbody></tbody></table>
+      <div class="row" style="margin-top:10px">
+        <button id="undoBtn">Undo last save</button>
+        <button id="clearBtn" class="bad">Clear all…</button>
+      </div>
+    </div>
+  </aside>
+
+  <section>
+    <div class="card" id="emptyState">
+      <h2>Ready when you are</h2>
+      <p class="muted" style="margin:0">Load the prompts, fill in the session details and tick the four checks. The next prompt appears here.</p>
+    </div>
+
+    <div class="card hidden" id="work">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0" id="progressText">0 / 0</h2>
+        <span class="muted"><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> saves and moves on</span>
+      </div>
+      <div class="progress"><div id="bar"></div></div>
+
+      <div class="meta" style="margin-top:14px">
+        <span class="pill" id="pid"></span><span class="pill" id="pcat"></span><span class="pill" id="psplit"></span>
+      </div>
+      <div class="prompt-box" id="promptText"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" id="copyBtn">Copy prompt</button>
+        <span class="muted">Then open a new chat in the app, paste, send, and copy the reply back here.</span>
+      </div>
+
+      <label for="answer" style="margin-top:18px">Model's answer</label>
+      <textarea id="answer" rows="14" placeholder="Paste the full answer here"></textarea>
+      <div id="warnings"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="saveBtn">Save &amp; next</button>
+        <button id="skipBtn">Skip for now</button>
+        <span class="muted" id="wordCount"></span>
+      </div>
+    </div>
+
+    <div class="card hidden" id="doneState">
+      <h2>All prompts collected for this label</h2>
+      <p class="muted" style="margin:0">Export your data now, then switch to another app or label.</p>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+(() => {
+  const STORE = { samples: "waiwt.samples.v1", prompts: "waiwt.prompts.v1", session: "waiwt.session.v1", exported: "waiwt.lastExport.v1" };
+  const $ = (id) => document.getElementById(id);
+
+  function load(key, fallback) {
+    try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
+  }
+  function save(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+    catch (e) { toast("Couldn't autosave in this browser. Export often!"); return false; }
+  }
+
+  let prompts = load(STORE.prompts, []);
+  let samples = load(STORE.samples, []);
+  let skipped = new Set();
+  let current = null;
+
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast._h); toast._h = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+
+  function slug(s) { return s.trim().toLowerCase().replace(/[^a-z0-9.]+/g, "-").replace(/^-|-$/g, ""); }
+
+  function session() {
+    return { app: $("app").value, label: slug($("label").value), shown: $("shown").value.trim(), plan: $("plan").value };
+  }
+  function sessionReady() {
+    const s = session();
+    const rulesOk = [...document.querySelectorAll(".rule")].every((c) => c.checked);
+    return prompts.length > 0 && s.label && s.shown && rulesOk;
+  }
+
+  function pool() { return $("coreOnly").checked ? prompts.filter((p) => p.core) : prompts; }
+  function doneIds(s) {
+    return new Set(samples.filter((x) => x.model_label === s.label && x.app === s.app).map((x) => x.prompt_id));
+  }
+  function nextPrompt() {
+    const s = session(), done = doneIds(s);
+    return pool().find((p) => !done.has(p.prompt_id) && !skipped.has(p.prompt_id))
+        || pool().find((p) => !done.has(p.prompt_id)) || null;
+  }
+
+  function render() {
+    save(STORE.session, { ...session(), coreOnly: $("coreOnly").checked });
+    $("promptStatus").textContent = prompts.length
+      ? `${prompts.length} prompts loaded (${prompts.filter((p) => p.core).length} core).`
+      : "No prompts loaded. Pick data/prompts.jsonl.";
+    renderCounts(); renderExportStatus();
+
+    const ready = sessionReady();
+    $("emptyState").classList.toggle("hidden", ready);
+    if (!ready) { $("work").classList.add("hidden"); $("doneState").classList.add("hidden"); return; }
+
+    const s = session(), total = pool().length, n = [...doneIds(s)].filter((id) => pool().some((p) => p.prompt_id === id)).length;
+    current = nextPrompt();
+    $("work").classList.toggle("hidden", !current);
+    $("doneState").classList.toggle("hidden", !!current);
+    $("progressText").textContent = `${n} / ${total} saved for ${s.label} · ${s.app}`;
+    $("bar").style.width = total ? `${(100 * n) / total}%` : "0";
+    if (current) {
+      if ($("promptText").dataset.pid !== current.prompt_id) {
+        $("promptText").textContent = current.prompt;
+        $("promptText").dataset.pid = current.prompt_id;
+        $("answer").value = ""; $("warnings").innerHTML = ""; $("wordCount").textContent = "";
+      }
+      $("pid").textContent = current.prompt_id; $("pcat").textContent = current.category; $("psplit").textContent = current.split;
+    }
+  }
+
+  function renderCounts() {
+    const counts = {};
+    for (const x of samples) { const k = `${x.model_label}\u0000${x.app}`; counts[k] = (counts[k] || 0) + 1; }
+    const tbody = $("countsTable").querySelector("tbody");
+    tbody.innerHTML = "";
+    const keys = Object.keys(counts).sort();
+    if (!keys.length) { tbody.innerHTML = `<tr><td colspan="3" class="muted">Nothing saved yet.</td></tr>`; return; }
+    for (const k of keys) {
+      const [label, app] = k.split("\u0000");
+      const tr = document.createElement("tr");
+      [label, app].forEach((v) => { const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); });
+      const td = document.createElement("td"); td.className = "num"; td.textContent = counts[k]; tr.appendChild(td);
+      tbody.appendChild(tr);
+    }
+  }
+
+  function renderExportStatus() {
+    const last = load(STORE.exported, null);
+    const unsaved = samples.length - (last ? last.count : 0);
+    let msg = last ? `Last export ${Math.round((Date.now() - last.at) / 60000)} min ago (${last.count} samples).` : "Never exported.";
+    if (unsaved > 0) msg += ` ${unsaved} new since then.`;
+    $("exportStatus").textContent = msg;
+    $("exportStatus").className = unsaved >= 25 ? "warn" : "muted";
+  }
+
+  function words(t) { return t.trim() ? t.trim().split(/\s+/).length : 0; }
+  function checkAnswer(text) {
+    const w = [], t = text.trim();
+    if (!t) return w;
+    if (words(t) < 30) w.push("Very short. Did the whole answer get copied?");
+    if (current && t.toLowerCase().startsWith(current.instruction.toLowerCase().slice(0, 40))) w.push("Starts with the prompt itself. Did you paste the prompt by mistake?");
+    if (samples.some((x) => x.text === t)) w.push("Identical to an answer you already saved.");
+    if (/^(you said|you:|user:)/i.test(t)) w.push("Looks like it includes the chat transcript, not just the answer.");
+    return w;
+  }
+
+  function saveCurrent() {
+    if (!current) return;
+    const text = $("answer").value.trim();
+    if (!text) { toast("Paste the answer first"); return; }
+    const s = session();
+    const sample = {
+      sample_id: `${current.prompt_id}__${s.label}__${slug(s.app)}`,
+      prompt_id: current.prompt_id, split: current.split, category: current.category,
+      source: "closed_app", model_label: s.label, app: s.app, model_shown: s.shown, plan: s.plan,
+      channel: "app", copy_method: "app copy button", text,
+      created_at: new Date().toISOString(),
+    };
+    samples = samples.filter((x) => x.sample_id !== sample.sample_id).concat([sample]);
+    save(STORE.samples, samples);
+    skipped.delete(current.prompt_id);
+    toast("Saved");
+    render();
+    $("answer").focus();
+  }
+
+  function download(name, text) {
+    const blob = new Blob([text], { type: "application/jsonl" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  function parseJsonl(text) {
+    return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => JSON.parse(l));
+  }
+
+  // ---- events
+  $("promptFile").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const rows = parseJsonl(await f.text());
+      if (!rows.length || !rows[0].prompt_id || !rows[0].prompt) throw new Error("not a prompts.jsonl file");
+      prompts = rows; save(STORE.prompts, prompts); toast(`Loaded ${rows.length} prompts`); render();
+    } catch (err) { toast("Couldn't read that file: " + err.message); }
+  });
+
+  $("importBtn").addEventListener("click", () => $("importFile").click());
+  $("importFile").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const rows = parseJsonl(await f.text());
+      const byId = new Map(samples.map((x) => [x.sample_id, x]));
+      let added = 0;
+      for (const r of rows) { if (r.sample_id && !byId.has(r.sample_id)) { byId.set(r.sample_id, r); added++; } }
+      samples = [...byId.values()]; save(STORE.samples, samples); toast(`Merged ${added} new samples`); render();
+    } catch (err) { toast("Couldn't import: " + err.message); }
+    e.target.value = "";
+  });
+
+  $("exportBtn").addEventListener("click", () => {
+    if (!samples.length) { toast("Nothing to export yet"); return; }
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+    download(`closed_app_samples_${stamp}.jsonl`, samples.map((x) => JSON.stringify(x)).join("\n") + "\n");
+    save(STORE.exported, { at: Date.now(), count: samples.length }); renderExportStatus();
+  });
+
+  $("undoBtn").addEventListener("click", () => {
+    if (!samples.length) return;
+    const last = samples.reduce((a, b) => (a.created_at > b.created_at ? a : b));
+    if (!confirm(`Remove the last saved answer (${last.prompt_id}, ${last.model_label})?`)) return;
+    samples = samples.filter((x) => x !== last); save(STORE.samples, samples);
+    $("promptText").dataset.pid = ""; render();
+  });
+
+  $("clearBtn").addEventListener("click", () => {
+    if (!confirm("Delete ALL saved answers from this browser? Export first if you haven't.")) return;
+    if (!confirm("Really delete everything?")) return;
+    samples = []; save(STORE.samples, samples); render();
+  });
+
+  $("copyBtn").addEventListener("click", async () => {
+    if (!current) return;
+    try { await navigator.clipboard.writeText(current.prompt); toast("Prompt copied"); }
+    catch (e) {
+      const r = document.createRange(); r.selectNodeContents($("promptText"));
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      toast("Selected. Press Ctrl/⌘+C");
+    }
+  });
+
+  $("skipBtn").addEventListener("click", () => { if (current) { skipped.add(current.prompt_id); render(); } });
+  $("saveBtn").addEventListener("click", saveCurrent);
+  $("answer").addEventListener("input", () => {
+    const t = $("answer").value;
+    $("wordCount").textContent = t.trim() ? `${words(t)} words` : "";
+    $("warnings").innerHTML = "";
+    for (const w of checkAnswer(t)) { const d = document.createElement("div"); d.className = "warn"; d.textContent = w; $("warnings").appendChild(d); }
+  });
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); saveCurrent(); }
+  });
+
+  for (const id of ["app", "label", "shown", "plan", "coreOnly"]) $(id).addEventListener("change", () => { skipped.clear(); render(); });
+  $("label").addEventListener("input", render); $("shown").addEventListener("input", render);
+  document.querySelectorAll(".rule").forEach((c) => c.addEventListener("change", render));
+
+  // restore session fields (rules must be re-ticked every visit on purpose)
+  const s0 = load(STORE.session, null);
+  if (s0) { $("app").value = s0.app || "Claude.ai"; $("label").value = s0.label || ""; $("shown").value = s0.shown || "";
+            $("plan").value = s0.plan || "free"; $("coreOnly").checked = s0.coreOnly !== false; }
+  setInterval(renderExportStatus, 60000);
+  render();
+})();
+</script>
+</body>
+</html>
