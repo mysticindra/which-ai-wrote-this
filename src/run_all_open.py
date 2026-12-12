@@ -32,8 +32,20 @@ def free_model_disk(hf_id):
     shutil.rmtree(xet, ignore_errors=True)
 
 
-def free_gb(path="/"):
-    return shutil.disk_usage(path).free / 1e9
+def cache_gb():
+    """Size of what's still in the Hugging Face cache (should be ~0 between
+    models). Measured directly because disk_usage() on Kaggle reports the
+    whole host, not the session's ~57 GB quota."""
+    from huggingface_hub import constants
+
+    total = 0
+    for root, _, files in os.walk(constants.HF_HOME):
+        for f in files:
+            try:
+                total += os.path.getsize(os.path.join(root, f))
+            except OSError:
+                pass
+    return total / 1e9
 
 
 def main():
@@ -65,7 +77,7 @@ def main():
         shutil.rmtree(constants.HF_HUB_CACHE, ignore_errors=True)
         shutil.rmtree(getattr(constants, "HF_XET_CACHE", None) or os.path.join(constants.HF_HOME, "xet"),
                       ignore_errors=True)
-    print(f"disk free at start: {free_gb():.1f} GB", flush=True)
+    print(f"HF cache at start: {cache_gb():.1f} GB", flush=True)
     gen = os.path.join(os.path.dirname(__file__), "generate_open.py")
     status = {}
     for m in models:
@@ -73,6 +85,8 @@ def main():
                "--backend", args.backend, "--out-dir", args.out_dir]
         if args.limit:
             cmd += ["--limit", str(args.limit)]
+        if m.get("dtype"):
+            cmd += ["--dtype", m["dtype"]]
         if m.get("trust_remote_code"):
             cmd += ["--trust-remote-code"]
         cmd += extra
@@ -94,7 +108,7 @@ def main():
 
         if not args.keep_cache and args.backend != "echo":
             free_model_disk(m["hf_id"])
-        print(f"  disk free: {free_gb():.1f} GB", flush=True)
+        print(f"  HF cache left: {cache_gb():.1f} GB (should be ~0)", flush=True)
 
     print("\n=== summary ===")
     for k, v in status.items():

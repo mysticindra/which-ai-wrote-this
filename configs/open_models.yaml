@@ -8,6 +8,7 @@
 # Two deliberate same-family pairs (Qwen2.5 7B/3B, Llama 3.1 8B / 3.2 3B)
 # are the hard cases. Swap in newer releases freely: just keep labels unique.
 # Everything here fits 2 x T4 in fp16 without quantisation.
+# Optional per-model `dtype` overrides the default float16.
 
 models:
   - label: qwen2.5-7b
@@ -46,7 +47,8 @@ models:
     family: gemma
     size_b: 4.3
     gated: true
-    notes: Gemma can produce NaNs in fp16 on T4. If outputs are empty or garbage, use --backend hf or drop it.
+    dtype: float32
+    notes: vLLM refuses float16 for Gemma 3 (numerical instability) and T4 has no bfloat16, so run it in float32.
 
   - label: mistral-7b
     hf_id: mistralai/Mistral-7B-Instruct-v0.3
