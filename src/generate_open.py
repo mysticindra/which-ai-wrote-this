@@ -73,7 +73,7 @@ class VLLMBackend:
         from vllm import LLM
 
         self.tok = AutoTokenizer.from_pretrained(hf_id)
-        self.llm = LLM(
+        kwargs = dict(
             model=hf_id,
             tensor_parallel_size=args.tp,
             dtype=args.dtype,
@@ -81,7 +81,14 @@ class VLLMBackend:
             gpu_memory_utilization=args.gpu_mem,
             seed=args.seed,
             trust_remote_code=args.trust_remote_code,
+            enforce_eager=args.enforce_eager,
         )
+        if args.max_num_seqs:
+            kwargs["max_num_seqs"] = args.max_num_seqs
+        if args.text_only:
+            # Multimodal models (e.g. Gemma 3): don't reserve memory for images.
+            kwargs["limit_mm_per_prompt"] = {"image": 0}
+        self.llm = LLM(**kwargs)
 
     def generate(self, prompts, args):
         from vllm import SamplingParams
@@ -193,6 +200,10 @@ def main():
     ap.add_argument("--dtype", default="float16", help="T4 has no bfloat16: keep float16")
     ap.add_argument("--max-model-len", type=int, default=2048)
     ap.add_argument("--gpu-mem", type=float, default=0.88)
+    ap.add_argument("--max-num-seqs", type=int, default=None,
+                    help="vLLM: max sequences processed at once (lower = less GPU memory)")
+    ap.add_argument("--enforce-eager", action="store_true", help="vLLM: skip CUDA graphs (saves memory)")
+    ap.add_argument("--text-only", action="store_true", help="vLLM: multimodal model, disable image inputs")
     ap.add_argument("--batch-size", type=int, default=16, help="hf backend only")
     ap.add_argument("--trust-remote-code", action="store_true")
     args = ap.parse_args()

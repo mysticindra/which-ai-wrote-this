@@ -18,18 +18,17 @@ import time
 import yaml
 
 
-def free_model_disk(hf_id):
-    """Delete a model's downloaded weights AND the Xet download cache.
+def wipe_hf_cache():
+    """Delete ALL downloaded model files: the hub cache and the Xet cache.
 
-    huggingface_hub >= 1.x downloads through Xet, which keeps its own chunk
-    cache next to the normal cache. Deleting only hub/models--* leaves a
-    second copy of every model behind, and Kaggle's disk fills up after
-    three or four models."""
+    We only ever need one model on disk at a time, and huggingface_hub 2.x
+    spreads a download over more than one folder, so wiping per model folder
+    left gigabytes behind. Wiping everything is simple and certain."""
     from huggingface_hub import constants
 
-    shutil.rmtree(os.path.join(constants.HF_HUB_CACHE, "models--" + hf_id.replace("/", "--")), ignore_errors=True)
-    xet = getattr(constants, "HF_XET_CACHE", None) or os.path.join(constants.HF_HOME, "xet")
-    shutil.rmtree(xet, ignore_errors=True)
+    shutil.rmtree(constants.HF_HUB_CACHE, ignore_errors=True)
+    shutil.rmtree(getattr(constants, "HF_XET_CACHE", None) or os.path.join(constants.HF_HOME, "xet"),
+                  ignore_errors=True)
 
 
 def cache_gb():
@@ -71,12 +70,7 @@ def main():
 
     os.makedirs(args.log_dir, exist_ok=True)
     if not args.keep_cache and args.backend != "echo":
-        # Clear leftovers from earlier runs (e.g. before this cleanup existed).
-        from huggingface_hub import constants
-
-        shutil.rmtree(constants.HF_HUB_CACHE, ignore_errors=True)
-        shutil.rmtree(getattr(constants, "HF_XET_CACHE", None) or os.path.join(constants.HF_HOME, "xet"),
-                      ignore_errors=True)
+        wipe_hf_cache()  # leftovers from earlier runs
     print(f"HF cache at start: {cache_gb():.1f} GB", flush=True)
     gen = os.path.join(os.path.dirname(__file__), "generate_open.py")
     status = {}
@@ -87,6 +81,13 @@ def main():
             cmd += ["--limit", str(args.limit)]
         if m.get("dtype"):
             cmd += ["--dtype", m["dtype"]]
+        # Per-model vLLM settings from the config (e.g. to fit Gemma on T4s).
+        for key in ("max_num_seqs", "max_model_len", "gpu_mem"):
+            if m.get(key) is not None:
+                cmd += ["--" + key.replace("_", "-"), str(m[key])]
+        for flag in ("enforce_eager", "text_only"):
+            if m.get(flag):
+                cmd += ["--" + flag.replace("_", "-")]
         if m.get("trust_remote_code"):
             cmd += ["--trust-remote-code"]
         cmd += extra
@@ -107,7 +108,7 @@ def main():
         print(f"  -> {status[m['label']]} in {(time.time() - t0) / 60:.1f} min", flush=True)
 
         if not args.keep_cache and args.backend != "echo":
-            free_model_disk(m["hf_id"])
+            wipe_hf_cache()
         print(f"  HF cache left: {cache_gb():.1f} GB (should be ~0)", flush=True)
 
     print("\n=== summary ===")
