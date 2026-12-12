@@ -18,9 +18,22 @@ import time
 import yaml
 
 
-def hf_cache_dir(hf_id):
-    home = os.environ.get("HF_HOME", os.path.expanduser("~/.cache/huggingface"))
-    return os.path.join(home, "hub", "models--" + hf_id.replace("/", "--"))
+def free_model_disk(hf_id):
+    """Delete a model's downloaded weights AND the Xet download cache.
+
+    huggingface_hub >= 1.x downloads through Xet, which keeps its own chunk
+    cache next to the normal cache. Deleting only hub/models--* leaves a
+    second copy of every model behind, and Kaggle's disk fills up after
+    three or four models."""
+    from huggingface_hub import constants
+
+    shutil.rmtree(os.path.join(constants.HF_HUB_CACHE, "models--" + hf_id.replace("/", "--")), ignore_errors=True)
+    xet = getattr(constants, "HF_XET_CACHE", None) or os.path.join(constants.HF_HOME, "xet")
+    shutil.rmtree(xet, ignore_errors=True)
+
+
+def free_gb(path="/"):
+    return shutil.disk_usage(path).free / 1e9
 
 
 def main():
@@ -45,6 +58,14 @@ def main():
         models = [m for m in models if m["label"] in args.only]
 
     os.makedirs(args.log_dir, exist_ok=True)
+    if not args.keep_cache and args.backend != "echo":
+        # Clear leftovers from earlier runs (e.g. before this cleanup existed).
+        from huggingface_hub import constants
+
+        shutil.rmtree(constants.HF_HUB_CACHE, ignore_errors=True)
+        shutil.rmtree(getattr(constants, "HF_XET_CACHE", None) or os.path.join(constants.HF_HOME, "xet"),
+                      ignore_errors=True)
+    print(f"disk free at start: {free_gb():.1f} GB", flush=True)
     gen = os.path.join(os.path.dirname(__file__), "generate_open.py")
     status = {}
     for m in models:
@@ -72,7 +93,8 @@ def main():
         print(f"  -> {status[m['label']]} in {(time.time() - t0) / 60:.1f} min", flush=True)
 
         if not args.keep_cache and args.backend != "echo":
-            shutil.rmtree(hf_cache_dir(m["hf_id"]), ignore_errors=True)
+            free_model_disk(m["hf_id"])
+        print(f"  disk free: {free_gb():.1f} GB", flush=True)
 
     print("\n=== summary ===")
     for k, v in status.items():
