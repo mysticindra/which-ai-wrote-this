@@ -7,3 +7,9 @@ accelerate
 pyyaml
 packaging
 google-genai
+
+# Day 2: cleaning and baseline (CPU)
+scikit-learn
+scipy
+matplotlib
+numpy

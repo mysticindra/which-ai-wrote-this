@@ -1,5 +1,4 @@
-data/*
-!data/.gitkeep
 logs/
 __pycache__/
 *.pyc
+results/cache/
