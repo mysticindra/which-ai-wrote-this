@@ -1,8 +1,9 @@
-# Generation (Kaggle). vLLM is installed separately in the notebook because it
-# pins its own torch version.
-transformers>=4.45
+# Install everything in ONE pip command (the notebook does this) so pip
+# resolves versions together. vllm brings torch, transformers and
+# huggingface_hub itself; don't pin those here.
+# Deliberately NOT included: `datasets` (pins huggingface_hub<2, breaks vLLM).
+vllm
 accelerate
-datasets
 pyyaml
 packaging
 google-genai

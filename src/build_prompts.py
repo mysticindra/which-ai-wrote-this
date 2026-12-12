@@ -38,10 +38,16 @@ def normalise(text):
 def load_rows(from_jsonl):
     if from_jsonl:
         return read_jsonl(from_jsonl)
-    from datasets import load_dataset
+    # Download the single JSONL file directly. No `datasets` dependency:
+    # it pins huggingface_hub<2, which conflicts with vLLM.
+    from huggingface_hub import hf_hub_download
 
-    ds = load_dataset("databricks/databricks-dolly-15k", split="train")
-    return [dict(r) for r in ds]
+    path = hf_hub_download(
+        repo_id="databricks/databricks-dolly-15k",
+        filename="databricks-dolly-15k.jsonl",
+        repo_type="dataset",
+    )
+    return read_jsonl(path)
 
 
 def main():
