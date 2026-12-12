@@ -45,6 +45,7 @@ models:
 
   - label: gemma3-4b
     hf_id: google/gemma-3-4b-it
+    enabled: false   # dropped: fp16 refused by vLLM, fp32 hits T4 hardware limits (see notes)
     family: gemma
     size_b: 4.3
     gated: true
@@ -57,6 +58,9 @@ models:
       vLLM refuses float16 for Gemma 3 (numerical instability) and T4 has no bfloat16,
       so it runs in float32. That needs ~8.6 GB per T4 for weights alone, so batch size,
       context length, CUDA graphs and the vision encoder are cut down to fit.
+      Even then vLLM's fp32 attention kernels need more shared memory than a T4 has
+      (80 KB vs 64 KB), and the transformers fallback was too slow and unstable.
+      Not included in the dataset.
 
   - label: mistral-7b
     hf_id: mistralai/Mistral-7B-Instruct-v0.3

@@ -62,6 +62,8 @@ def main():
 
     with open(args.config, encoding="utf-8") as f:
         models = yaml.safe_load(f)["models"]
+    if not args.only:
+        models = [m for m in models if m.get("enabled", True)]
     if args.only:
         unknown = set(args.only) - {m["label"] for m in models}
         if unknown:

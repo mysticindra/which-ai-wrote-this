@@ -2,7 +2,9 @@
 
 Given a piece of text, I'm building a system that identifies which language model wrote it (or whether a human did) and explains what gave it away. It covers open models, frontier closed models (GPT, Gemini, Claude) and human writing, compares three detection methods, and reconstructs a "family tree" of models from writing style alone.
 
-**Status:** Day 1, data collection.
+**Status:** Day 2: dataset built, first baseline done (54.6% accuracy over 11 sources, chance 9%).
+
+**Not included:** Gemma 3 (4B). On free Kaggle T4 GPUs, vLLM refuses it in float16, float32 needs more on-chip memory than a T4 has, and the plain transformers fallback was too slow and unreliable. The 20 test answers are kept in `data/excluded/` but are excluded from every experiment.
 
 ## The dataset design
 
