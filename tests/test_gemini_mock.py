@@ -23,5 +23,5 @@ genai.Client = FakeClient
 import generate_gemini, time
 time.sleep = lambda s: None
 os.environ["GEMINI_API_KEY"] = "x"
-sys.argv = ["x", "--model", "fake-flash", "--prompts", "/tmp/t1/prompts.jsonl", "--out-dir", "/tmp/t1/closed", "--core-only", "--limit", "8", "--rpm", "600"]
+sys.argv = ["x", "--model", "fake-flash", "--prompts", "/tmp/t1/prompts.jsonl", "--out-dir", "/tmp/t1/closed", "--core-only", "--split", "test", "--limit", "8", "--rpm", "600"]
 generate_gemini.main()

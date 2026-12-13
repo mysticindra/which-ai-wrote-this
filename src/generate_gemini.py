@@ -40,6 +40,8 @@ def main():
     ap.add_argument("--prompts", default="data/prompts.jsonl")
     ap.add_argument("--out-dir", default="data/closed")
     ap.add_argument("--core-only", action="store_true")
+    ap.add_argument("--split", choices=["train", "val", "test"], default=None,
+                    help="only prompts from this split (e.g. test, for a small app-vs-API check)")
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--rpm", type=float, default=5, help="stay under the model's free requests-per-minute")
     ap.add_argument("--temperature", type=float, default=0.7)
@@ -62,6 +64,8 @@ def main():
     prompts = read_jsonl(args.prompts)
     if args.core_only:
         prompts = [p for p in prompts if p["core"]]
+    if args.split:
+        prompts = [p for p in prompts if p["split"] == args.split]
     if args.limit:
         prompts = prompts[: args.limit]
     done = {r["prompt_id"] for r in read_jsonl(out_path)}
