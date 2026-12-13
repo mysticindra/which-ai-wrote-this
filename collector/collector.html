@@ -51,6 +51,13 @@
   #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff;
            padding: 8px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
   #toast.show { opacity: 1; }
+  .target-title { font-weight: 600; font-size: 13px; margin-top: 4px; }
+  .target[data-t="B"] { border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 6px; }
+  .answers { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 18px; }
+  .answers.two { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 1100px) { .answers.two { grid-template-columns: 1fr; } }
+  .answer-label { font-weight: 600; color: var(--ink); }
+  textarea:disabled { background: #f2f0ea; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -66,27 +73,40 @@
       <input type="file" id="promptFile" accept=".jsonl,.json,.txt">
       <div id="promptStatus" class="muted" style="margin-top:6px">No prompts loaded. Pick <code>data/prompts.jsonl</code>.</div>
       <label class="check"><input type="checkbox" id="coreOnly" checked> Core prompts only (recommended)</label>
+      <div class="muted" style="margin-top:4px">Order: test prompts first, then train, then val, so stopping early still gives usable data.</div>
     </div>
 
     <div class="card">
       <h2>2 · Session</h2>
-      <label for="app">App</label>
-      <select id="app">
-        <option>Claude.ai</option><option>Gemini app</option><option>ChatGPT</option>
-        <option>DeepSeek</option><option>Mistral Le Chat</option><option>Microsoft Copilot</option>
-        <option>Other</option>
-      </select>
-      <label for="label">Model label (stable short name for the dataset)</label>
-      <input type="text" id="label" placeholder="e.g. claude-opus, gemini-pro-app, chatgpt-free">
-      <label for="shown">Model name exactly as the app shows it</label>
-      <input type="text" id="shown" placeholder="copy it from the model picker">
-      <label for="plan">Plan</label>
-      <select id="plan"><option>free</option><option>paid</option></select>
+      <div class="target" data-t="A">
+        <div class="target-title">Model A</div>
+        <label>App</label>
+        <select class="f-app"></select>
+        <label>Model label (stable short name for the dataset)</label>
+        <input type="text" class="f-label" placeholder="e.g. claude-opus-5.5">
+        <label>Model name exactly as the app shows it</label>
+        <input type="text" class="f-shown" placeholder="copy it from the model picker">
+        <label>Plan</label>
+        <select class="f-plan"><option>free</option><option>paid</option></select>
+      </div>
+
+      <label class="check" style="margin-top:14px"><input type="checkbox" id="useB"> Collect a second model at the same time</label>
+      <div class="target hidden" data-t="B">
+        <div class="target-title">Model B</div>
+        <label>App</label>
+        <select class="f-app"></select>
+        <label>Model label</label>
+        <input type="text" class="f-label" placeholder="e.g. gemini-4-neon">
+        <label>Model name exactly as the app shows it</label>
+        <input type="text" class="f-shown">
+        <label>Plan</label>
+        <select class="f-plan"><option>free</option><option>paid</option></select>
+      </div>
 
       <h2 style="margin-top:16px">Before you start</h2>
-      <label class="check"><input type="checkbox" class="rule"> Memory / personalization is OFF in this app</label>
+      <label class="check"><input type="checkbox" class="rule"> Memory / personalization is OFF in the app(s)</label>
       <label class="check"><input type="checkbox" class="rule"> No custom instructions or styles are set</label>
-      <label class="check"><input type="checkbox" class="rule"> I'll open a NEW chat for every prompt</label>
+      <label class="check"><input type="checkbox" class="rule"> A NEW chat (or an edited first message) for every prompt</label>
       <label class="check"><input type="checkbox" class="rule"> I'll paste via the app's own copy button and won't edit answers</label>
     </div>
 
@@ -114,8 +134,8 @@
 
     <div class="card hidden" id="work">
       <div class="row" style="justify-content:space-between">
-        <h2 style="margin:0" id="progressText">0 / 0</h2>
-        <span class="muted"><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> saves and moves on</span>
+        <h2 style="margin:0;text-transform:none;letter-spacing:0" id="progressText">0 / 0</h2>
+        <span class="muted"><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> saves, moves on and copies the next prompt</span>
       </div>
       <div class="progress"><div id="bar"></div></div>
 
@@ -125,21 +145,31 @@
       <div class="prompt-box" id="promptText"></div>
       <div class="row" style="margin-top:10px">
         <button class="primary" id="copyBtn">Copy prompt</button>
-        <span class="muted">Then open a new chat in the app, paste, send, and copy the reply back here.</span>
+        <label class="check" style="margin:0"><input type="checkbox" id="autoCopy" checked> Copy the next prompt automatically after saving</label>
       </div>
 
-      <label for="answer" style="margin-top:18px">Model's answer</label>
-      <textarea id="answer" rows="14" placeholder="Paste the full answer here"></textarea>
-      <div id="warnings"></div>
+      <div class="answers" id="answers">
+        <div class="answer" data-t="A">
+          <label class="answer-label"></label>
+          <textarea rows="14" placeholder="Paste the full answer here"></textarea>
+          <div class="warnings"></div>
+          <div class="muted wc"></div>
+        </div>
+        <div class="answer hidden" data-t="B">
+          <label class="answer-label"></label>
+          <textarea rows="14" placeholder="Paste the full answer here"></textarea>
+          <div class="warnings"></div>
+          <div class="muted wc"></div>
+        </div>
+      </div>
       <div class="row" style="margin-top:12px">
         <button class="primary" id="saveBtn">Save &amp; next</button>
         <button id="skipBtn">Skip for now</button>
-        <span class="muted" id="wordCount"></span>
       </div>
     </div>
 
     <div class="card hidden" id="doneState">
-      <h2>All prompts collected for this label</h2>
+      <h2>All prompts collected for this session</h2>
       <p class="muted" style="margin:0">Export your data now, then switch to another app or label.</p>
     </div>
   </section>
@@ -148,8 +178,12 @@
 
 <script>
 (() => {
-  const STORE = { samples: "waiwt.samples.v1", prompts: "waiwt.prompts.v1", session: "waiwt.session.v1", exported: "waiwt.lastExport.v1" };
+  const STORE = { samples: "waiwt.samples.v1", prompts: "waiwt.prompts.v1", session: "waiwt.session.v2", exported: "waiwt.lastExport.v1" };
+  const APPS = ["Claude.ai", "Gemini app", "ChatGPT", "DeepSeek", "Mistral Le Chat", "Microsoft Copilot", "Other"];
+  const SPLIT_ORDER = { test: 0, train: 1, val: 2 };
   const $ = (id) => document.getElementById(id);
+  const tEl = (t) => document.querySelector(`.target[data-t="${t}"]`);
+  const aEl = (t) => document.querySelector(`.answer[data-t="${t}"]`);
 
   function load(key, fallback) {
     try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
@@ -164,57 +198,95 @@
   let skipped = new Set();
   let current = null;
 
+  // Another tab may have saved since we loaded: always merge before writing.
+  function syncSamples() {
+    const byId = new Map(load(STORE.samples, []).map((x) => [x.sample_id, x]));
+    for (const x of samples) byId.set(x.sample_id, x);
+    samples = [...byId.values()];
+  }
+  window.addEventListener("storage", (e) => { if (e.key === STORE.samples) { syncSamples(); render(); } });
+
   function toast(msg) {
     const t = $("toast"); t.textContent = msg; t.classList.add("show");
     clearTimeout(toast._h); toast._h = setTimeout(() => t.classList.remove("show"), 2200);
   }
-
   function slug(s) { return s.trim().toLowerCase().replace(/[^a-z0-9.]+/g, "-").replace(/^-|-$/g, ""); }
 
-  function session() {
-    return { app: $("app").value, label: slug($("label").value), shown: $("shown").value.trim(), plan: $("plan").value };
-  }
-  function sessionReady() {
-    const s = session();
-    const rulesOk = [...document.querySelectorAll(".rule")].every((c) => c.checked);
-    return prompts.length > 0 && s.label && s.shown && rulesOk;
+  for (const t of ["A", "B"]) {
+    const sel = tEl(t).querySelector(".f-app");
+    sel.innerHTML = APPS.map((a) => `<option>${a}</option>`).join("");
   }
 
-  function pool() { return $("coreOnly").checked ? prompts.filter((p) => p.core) : prompts; }
-  function doneIds(s) {
-    return new Set(samples.filter((x) => x.model_label === s.label && x.app === s.app).map((x) => x.prompt_id));
+  function target(t) {
+    const el = tEl(t);
+    return { t, app: el.querySelector(".f-app").value, label: slug(el.querySelector(".f-label").value),
+             shown: el.querySelector(".f-shown").value.trim(), plan: el.querySelector(".f-plan").value };
+  }
+  function targets() { return $("useB").checked ? [target("A"), target("B")] : [target("A")]; }
+  const key = (tg) => `${tg.label}\u0000${tg.app}`;
+
+  function sessionProblem() {
+    if (!prompts.length) return "Load the prompts first.";
+    const ts = targets();
+    if (ts.some((tg) => !tg.label || !tg.shown)) return "Fill in the label and model name.";
+    if (ts.length === 2 && key(ts[0]) === key(ts[1])) return "Model A and Model B need different labels or apps.";
+    if (![...document.querySelectorAll(".rule")].every((c) => c.checked)) return "Tick the four checks.";
+    return null;
+  }
+
+  function pool() {
+    const ps = $("coreOnly").checked ? prompts.filter((p) => p.core) : prompts.slice();
+    return ps.sort((a, b) => (SPLIT_ORDER[a.split] - SPLIT_ORDER[b.split]) || a.prompt_id.localeCompare(b.prompt_id));
+  }
+  function doneIds(tg) {
+    return new Set(samples.filter((x) => x.model_label === tg.label && x.app === tg.app).map((x) => x.prompt_id));
   }
   function nextPrompt() {
-    const s = session(), done = doneIds(s);
-    return pool().find((p) => !done.has(p.prompt_id) && !skipped.has(p.prompt_id))
-        || pool().find((p) => !done.has(p.prompt_id)) || null;
+    const ds = targets().map(doneIds);
+    const pending = (p) => ds.some((d) => !d.has(p.prompt_id));
+    return pool().find((p) => pending(p) && !skipped.has(p.prompt_id)) || pool().find(pending) || null;
   }
 
   function render() {
-    save(STORE.session, { ...session(), coreOnly: $("coreOnly").checked });
+    persistSession();
     $("promptStatus").textContent = prompts.length
       ? `${prompts.length} prompts loaded (${prompts.filter((p) => p.core).length} core).`
       : "No prompts loaded. Pick data/prompts.jsonl.";
     renderCounts(); renderExportStatus();
 
-    const ready = sessionReady();
-    $("emptyState").classList.toggle("hidden", ready);
-    if (!ready) { $("work").classList.add("hidden"); $("doneState").classList.add("hidden"); return; }
+    const problem = sessionProblem();
+    $("emptyState").classList.toggle("hidden", !problem);
+    if (problem) {
+      $("emptyState").querySelector("p").textContent = problem;
+      $("work").classList.add("hidden"); $("doneState").classList.add("hidden"); return;
+    }
 
-    const s = session(), total = pool().length, n = [...doneIds(s)].filter((id) => pool().some((p) => p.prompt_id === id)).length;
+    const ts = targets(), poolIds = new Set(pool().map((p) => p.prompt_id)), total = poolIds.size;
+    const counts = ts.map((tg) => [...doneIds(tg)].filter((id) => poolIds.has(id)).length);
     current = nextPrompt();
     $("work").classList.toggle("hidden", !current);
     $("doneState").classList.toggle("hidden", !!current);
-    $("progressText").textContent = `${n} / ${total} saved for ${s.label} · ${s.app}`;
-    $("bar").style.width = total ? `${(100 * n) / total}%` : "0";
-    if (current) {
-      if ($("promptText").dataset.pid !== current.prompt_id) {
-        $("promptText").textContent = current.prompt;
-        $("promptText").dataset.pid = current.prompt_id;
-        $("answer").value = ""; $("warnings").innerHTML = ""; $("wordCount").textContent = "";
-      }
-      $("pid").textContent = current.prompt_id; $("pcat").textContent = current.category; $("psplit").textContent = current.split;
+    $("progressText").textContent = ts.map((tg, i) => `${tg.label}: ${counts[i]} / ${total}`).join("   ·   ");
+    $("bar").style.width = total ? `${(100 * Math.min(...counts)) / total}%` : "0";
+    if (!current) return;
+
+    const fresh = $("promptText").dataset.pid !== current.prompt_id;
+    if (fresh) {
+      $("promptText").textContent = current.prompt;
+      $("promptText").dataset.pid = current.prompt_id;
     }
+    $("pid").textContent = current.prompt_id; $("pcat").textContent = current.category; $("psplit").textContent = current.split;
+    for (const t of ["A", "B"]) {
+      const el = aEl(t), tg = ts.find((x) => x.t === t);
+      el.classList.toggle("hidden", !tg);
+      if (!tg) continue;
+      const done = doneIds(tg).has(current.prompt_id);
+      const ta = el.querySelector("textarea");
+      el.querySelector(".answer-label").textContent = `${tg.label} · ${tg.app}` + (done ? " (already saved)" : "");
+      ta.disabled = done;
+      if (fresh) { ta.value = ""; el.querySelector(".warnings").innerHTML = ""; el.querySelector(".wc").textContent = ""; }
+    }
+    $("answers").classList.toggle("two", ts.length === 2);
   }
 
   function renderCounts() {
@@ -243,34 +315,64 @@
   }
 
   function words(t) { return t.trim() ? t.trim().split(/\s+/).length : 0; }
-  function checkAnswer(text) {
+  function checkAnswer(text, otherText) {
     const w = [], t = text.trim();
     if (!t) return w;
     if (words(t) < 30) w.push("Very short. Did the whole answer get copied?");
     if (current && t.toLowerCase().startsWith(current.instruction.toLowerCase().slice(0, 40))) w.push("Starts with the prompt itself. Did you paste the prompt by mistake?");
     if (samples.some((x) => x.text === t)) w.push("Identical to an answer you already saved.");
+    if (otherText && otherText.trim() === t) w.push("Same text in both boxes. Did you paste one answer twice?");
     if (/^(you said|you:|user:)/i.test(t)) w.push("Looks like it includes the chat transcript, not just the answer.");
     return w;
   }
+  function refreshWarnings() {
+    const txt = (t) => aEl(t).querySelector("textarea").value;
+    for (const t of ["A", "B"]) {
+      const el = aEl(t), v = txt(t);
+      el.querySelector(".wc").textContent = v.trim() ? `${words(v)} words` : "";
+      const box = el.querySelector(".warnings"); box.innerHTML = "";
+      for (const w of checkAnswer(v, $("useB").checked ? txt(t === "A" ? "B" : "A") : "")) {
+        const d = document.createElement("div"); d.className = "warn"; d.textContent = w; box.appendChild(d);
+      }
+    }
+  }
 
-  function saveCurrent() {
+  async function copyPrompt(p, quiet) {
+    try { await navigator.clipboard.writeText(p.prompt); if (!quiet) toast("Prompt copied"); return true; }
+    catch (e) {
+      const r = document.createRange(); r.selectNodeContents($("promptText"));
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      toast("Selected. Press Ctrl/⌘+C"); return false;
+    }
+  }
+
+  async function saveCurrent() {
     if (!current) return;
-    const text = $("answer").value.trim();
-    if (!text) { toast("Paste the answer first"); return; }
-    const s = session();
-    const sample = {
-      sample_id: `${current.prompt_id}__${s.label}__${slug(s.app)}`,
-      prompt_id: current.prompt_id, split: current.split, category: current.category,
-      source: "closed_app", model_label: s.label, app: s.app, model_shown: s.shown, plan: s.plan,
-      channel: "app", copy_method: "app copy button", text,
-      created_at: new Date().toISOString(),
-    };
-    samples = samples.filter((x) => x.sample_id !== sample.sample_id).concat([sample]);
+    const ts = targets(), toSave = [];
+    for (const tg of ts) {
+      if (doneIds(tg).has(current.prompt_id)) continue;
+      const text = aEl(tg.t).querySelector("textarea").value.trim();
+      if (!text) { toast(`Paste the answer for ${tg.label} first`); return; }
+      toSave.push({
+        sample_id: `${current.prompt_id}__${tg.label}__${slug(tg.app)}`,
+        prompt_id: current.prompt_id, split: current.split, category: current.category,
+        source: "closed_app", model_label: tg.label, app: tg.app, model_shown: tg.shown, plan: tg.plan,
+        channel: "app", copy_method: "app copy button", text,
+        created_at: new Date().toISOString(),
+      });
+    }
+    syncSamples();
+    const ids = new Set(toSave.map((x) => x.sample_id));
+    samples = samples.filter((x) => !ids.has(x.sample_id)).concat(toSave);
     save(STORE.samples, samples);
     skipped.delete(current.prompt_id);
-    toast("Saved");
     render();
-    $("answer").focus();
+    if (current && $("autoCopy").checked) {
+      const ok = await copyPrompt(current, true);
+      toast(ok ? "Saved. Next prompt copied" : "Saved");
+    } else toast("Saved");
+    const first = document.querySelector(".answer:not(.hidden) textarea:not(:disabled)");
+    if (first) first.focus();
   }
 
   function download(name, text) {
@@ -278,9 +380,25 @@
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
+  function parseJsonl(text) { return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => JSON.parse(l)); }
 
-  function parseJsonl(text) {
-    return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => JSON.parse(l));
+  function persistSession() {
+    const get = (t) => { const tg = target(t); const el = tEl(t); return { ...tg, label: el.querySelector(".f-label").value }; };
+    save(STORE.session, { A: get("A"), B: get("B"), useB: $("useB").checked, coreOnly: $("coreOnly").checked, autoCopy: $("autoCopy").checked });
+  }
+  function restoreSession() {
+    const s = load(STORE.session, null) || (() => {           // migrate the v1 single-model session
+      const v1 = load("waiwt.session.v1", null);
+      return v1 ? { A: v1, useB: false, coreOnly: v1.coreOnly !== false, autoCopy: true } : null;
+    })();
+    if (!s) return;
+    for (const t of ["A", "B"]) {
+      const v = s[t]; if (!v) continue; const el = tEl(t);
+      el.querySelector(".f-app").value = v.app || "Claude.ai"; el.querySelector(".f-label").value = v.label || "";
+      el.querySelector(".f-shown").value = v.shown || ""; el.querySelector(".f-plan").value = v.plan || "free";
+    }
+    $("useB").checked = !!s.useB; tEl("B").classList.toggle("hidden", !s.useB);
+    $("coreOnly").checked = s.coreOnly !== false; $("autoCopy").checked = s.autoCopy !== false;
   }
 
   // ---- events
@@ -298,6 +416,7 @@
     const f = e.target.files[0]; if (!f) return;
     try {
       const rows = parseJsonl(await f.text());
+      syncSamples();
       const byId = new Map(samples.map((x) => [x.sample_id, x]));
       let added = 0;
       for (const r of rows) { if (r.sample_id && !byId.has(r.sample_id)) { byId.set(r.sample_id, r); added++; } }
@@ -307,6 +426,7 @@
   });
 
   $("exportBtn").addEventListener("click", () => {
+    syncSamples();
     if (!samples.length) { toast("Nothing to export yet"); return; }
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
     download(`closed_app_samples_${stamp}.jsonl`, samples.map((x) => JSON.stringify(x)).join("\n") + "\n");
@@ -314,6 +434,7 @@
   });
 
   $("undoBtn").addEventListener("click", () => {
+    syncSamples();
     if (!samples.length) return;
     const last = samples.reduce((a, b) => (a.created_at > b.created_at ? a : b));
     if (!confirm(`Remove the last saved answer (${last.prompt_id}, ${last.model_label})?`)) return;
@@ -327,36 +448,22 @@
     samples = []; save(STORE.samples, samples); render();
   });
 
-  $("copyBtn").addEventListener("click", async () => {
-    if (!current) return;
-    try { await navigator.clipboard.writeText(current.prompt); toast("Prompt copied"); }
-    catch (e) {
-      const r = document.createRange(); r.selectNodeContents($("promptText"));
-      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
-      toast("Selected. Press Ctrl/⌘+C");
-    }
-  });
-
+  $("copyBtn").addEventListener("click", () => { if (current) copyPrompt(current, false); });
   $("skipBtn").addEventListener("click", () => { if (current) { skipped.add(current.prompt_id); render(); } });
   $("saveBtn").addEventListener("click", saveCurrent);
-  $("answer").addEventListener("input", () => {
-    const t = $("answer").value;
-    $("wordCount").textContent = t.trim() ? `${words(t)} words` : "";
-    $("warnings").innerHTML = "";
-    for (const w of checkAnswer(t)) { const d = document.createElement("div"); d.className = "warn"; d.textContent = w; $("warnings").appendChild(d); }
-  });
+  document.querySelectorAll(".answer textarea").forEach((ta) => ta.addEventListener("input", refreshWarnings));
   document.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); saveCurrent(); }
   });
 
-  for (const id of ["app", "label", "shown", "plan", "coreOnly"]) $(id).addEventListener("change", () => { skipped.clear(); render(); });
-  $("label").addEventListener("input", render); $("shown").addEventListener("input", render);
+  $("useB").addEventListener("change", () => { tEl("B").classList.toggle("hidden", !$("useB").checked); skipped.clear(); render(); });
+  document.querySelectorAll(".target select, .target input, #coreOnly, #autoCopy").forEach((el) => {
+    el.addEventListener("change", () => { skipped.clear(); render(); });
+    if (el.tagName === "INPUT" && el.type === "text") el.addEventListener("input", render);
+  });
   document.querySelectorAll(".rule").forEach((c) => c.addEventListener("change", render));
 
-  // restore session fields (rules must be re-ticked every visit on purpose)
-  const s0 = load(STORE.session, null);
-  if (s0) { $("app").value = s0.app || "Claude.ai"; $("label").value = s0.label || ""; $("shown").value = s0.shown || "";
-            $("plan").value = s0.plan || "free"; $("coreOnly").checked = s0.coreOnly !== false; }
+  restoreSession();
   setInterval(renderExportStatus, 60000);
   render();
 })();
