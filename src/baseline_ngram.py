@@ -101,7 +101,7 @@ def tells(rows, top=12):
     return {lab: [str(t) for t in vocab[np.argsort(-clf.coef_[i])[:top]]] for i, lab in enumerate(clf.classes_)}
 
 
-def plot_confusion(m, path):
+def plot_confusion(m, path, method="Baseline (char + word n-grams)"):
     import matplotlib
 
     matplotlib.use("Agg")
@@ -129,7 +129,7 @@ def plot_confusion(m, path):
     for s in ax.spines.values():
         s.set_visible(False)
     ax.tick_params(length=0)
-    ax.set_title(f"Baseline (char + word n-grams): test accuracy {m['accuracy']:.0%}, "
+    ax.set_title(f"{method}: test accuracy {m['accuracy']:.0%}, "
                  f"macro-F1 {m['macro_f1']:.2f}\nrow-normalised; chance = {m['chance']:.0%}",
                  fontsize=10.5, color="#191919", loc="left")
     fig.tight_layout()
