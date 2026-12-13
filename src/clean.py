@@ -36,6 +36,7 @@ from common import read_jsonl, word_count, write_jsonl  # noqa: E402
 LABEL_ALIASES = {
     "claude-sonnet": "claude-sonnet-5.5",
     "claude-opus": "claude-opus-5.5",
+    "gemini-4": "gemini-4-hydrogen",   # collected in the Gemini app with Hydrogen selected
 }
 
 FAMILY_RULES = [  # (prefix, family) for closed models; open models carry their own family
@@ -54,8 +55,9 @@ EXCLUDE = {
         "starts 'Nobody did. A recipe like this doesn't need a search...': leaked context from a previous turn",
 }
 
-# Answers that visibly used the app's web search (manual review of the Claude.ai batch).
-WEB_SEARCH = {
+# Answers that visibly used the app's web search, as (label, prompt_id).
+# Found by manual review; the Gemini (Hydrogen) app batch showed none.
+_CLAUDE_SONNET_SEARCHED = {
     "p_042447bfe7a3",  # Ring pound-for-pound list "I could retrieve", "stored copy of the page"
     "p_21f532ee0a1c",  # Mile of Music: "Rolling Stone reports", "most recent edition I found"
     "p_d0820b60152a",  # F1 2026 season result
@@ -65,7 +67,7 @@ WEB_SEARCH = {
     "p_c608f51ec13e",  # prompt asked for Haidt citations
     "p_45b39723a451",  # MG Marg addresses
 }
-WEB_SEARCH_SOURCES = {"closed_app"}  # only app answers can have searched
+WEB_SEARCH = {("claude-sonnet-5.5", pid) for pid in _CLAUDE_SONNET_SEARCHED}
 
 LOCATION_RE = re.compile(
     r"\b(India|Indian|Indians|rupees?|Rs\.?|lakhs?|crores?|SEBI|NSE|BSE|MCX|IRCTC|NCERT|EPF|PPF|NPS|ELSS|"
@@ -134,7 +136,7 @@ def main():
 
             text = r["text"].strip()
             flags = []
-            if source in WEB_SEARCH_SOURCES and r["prompt_id"] in WEB_SEARCH:
+            if (label, r["prompt_id"]) in WEB_SEARCH:
                 flags.append("web_search")
             if LOCATION_RE.search(text) and source != "human":
                 flags.append("location_leak")
