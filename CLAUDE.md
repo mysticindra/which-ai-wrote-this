@@ -60,11 +60,21 @@ accuracy + macro-F1 + per-class F1 + row-normalised confusion matrix.
   Qwen2.5-3B (0.32). Val macro-F1 was still rising at epoch 4 (0.455, 0.525, 0.507, 0.551), so it
   is probably undertrained; untried: more epochs, deberta-v3-base. Results in `results/finetune/`
   (metrics.json, confusion_full.png, test_probs.jsonl); the model (432 MB) stays out of git.
+- Family tree (`src/family_tree.py`, CPU, results in `results/family_tree/`): distance = 1 -
+  mutual confusion, average linkage, from the baseline (hard) and fine-tune (soft) detectors.
+  Llama 3.1 8B / 3.2 3B are the closest pair of all 66 under both; Qwen2.5 3B / 7B rank 3rd
+  (baseline) and 6th (fine-tune). But Qwen3-8B does NOT join the Qwen2.5 models (rank 28-41/66), so
+  "family" here means same generation/training recipe, not same vendor. Within-family distance is
+  below random pairs (0.61 vs 0.87 baseline, 0.63 vs 0.88 fine-tune; permutation p about 0.01, but
+  the 4 pairs are not independent, so treat p as indicative). Phi-4 mini + OLMo2 pair up under both
+  detectors (no known family link: unexplained, worth a look). Only Qwen and Llama have several
+  members, so this is thin evidence; the Llama d=0 is partly the normalisation (max affinity = 0).
+  Claude is the outlier at the root of the baseline tree.
 
 ## Next steps (in order)
 1. (Done) Day 3 run. Optional: retry with more epochs / deberta-v3-base to see if it beats the baseline.
-2. Family tree: model-to-model similarity from the confusion/probabilities, then
-   hierarchical clustering -> dendrogram. Check whether families cluster without labels.
+2. (Done, first pass) Family tree. Possible extras: perplexity-based distances (step 3) as an
+   independent view; bootstrap the test set to put error bars on the pair ranks.
 3. Perplexity fingerprint (open models only): score each test text under each open
    model and predict the author as the lowest-perplexity model. Kaggle GPU.
 4. Learning curve for the closed models: accuracy vs 10/25/50/90 training samples.
