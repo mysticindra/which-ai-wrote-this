@@ -52,8 +52,10 @@ def featurise(train_texts, other_texts_list):
     return Xtr, others
 
 
-def run(rows, n_words=None):
-    """Fit on train, choose C on val, report test. Returns metrics dict."""
+def fit_scores(rows, n_words=None):
+    """Fit on train, choose C on val. Returns the chosen model's raw decision
+    scores on val and test (n_samples x n_classes) plus ids and labels, so other
+    code (the ensemble) can calibrate and combine them."""
     if n_words:
         rows = [r for r in rows if r["n_words"] >= n_words]
     text = (lambda r: first_words(r["text"], n_words)) if n_words else (lambda r: r["text"])
@@ -64,7 +66,7 @@ def run(rows, n_words=None):
 
     Xtr, (Xva, Xte) = featurise([text(r) for r in parts["train"]],
                                 [[text(r) for r in parts["val"]], [text(r) for r in parts["test"]]])
-    ytr, yva, yte = ([r["label"] for r in parts[s]] for s in ("train", "val", "test"))
+    ytr, yva = ([r["label"] for r in parts[s]] for s in ("train", "val"))
 
     best = None
     for C in CS:
@@ -73,7 +75,19 @@ def run(rows, n_words=None):
         if best is None or f1 > best[0]:
             best = (f1, C, clf)
     _, C, clf = best
-    pred = clf.predict(Xte)
+    assert list(clf.classes_) == labels
+    return {"n_words": n_words, "C": C, "labels": labels,
+            "val_ids": [r["sample_id"] for r in parts["val"]], "val_scores": clf.decision_function(Xva),
+            "val_y": yva,
+            "test_ids": [r["sample_id"] for r in parts["test"]], "test_scores": clf.decision_function(Xte),
+            "test_y": [r["label"] for r in parts["test"]]}
+
+
+def run(rows, n_words=None):
+    """Fit on train, choose C on val, report test. Returns metrics dict."""
+    fs = fit_scores(rows, n_words)
+    labels, C, yte = fs["labels"], fs["C"], fs["test_y"]
+    pred = np.array(labels)[fs["test_scores"].argmax(1)]  # same as clf.predict
     per_class = f1_score(yte, pred, average=None, labels=labels)
     return {
         "n_words": n_words,
