@@ -53,12 +53,16 @@ accuracy + macro-F1 + per-class F1 + row-normalised confusion matrix.
   Claude Sonnet F1 0.94, Gemini Hydrogen 0.85, human 0.77-0.93 range.
   Same-family pairs confuse most (Llama 3.1 vs 3.2, Qwen2.5 3B vs 7B), which is early
   evidence for the family-tree idea. Claude and Gemini are never confused with each other.
-- Fine-tune (roberta-base): code + notebook pushed, **not yet run on Kaggle**. Results go to
-  `results/finetune/` (metrics.json, confusion_full.png, test_probs.jsonl); the model
-  (~500 MB) stays out of git.
+- Fine-tune (roberta-base, 4 epochs, batch 16, run on Kaggle T4 x2 via the CLI): **49.7% acc,
+  macro-F1 0.54**, i.e. it did NOT beat the baseline (54.7% / 0.58). Length curve 28.6% @25 ->
+  39.1% @100 -> 42.6% @150 words (baseline 30.8 / 42.1 / 47.9). Better than baseline on Gemini
+  (F1 0.95), human (0.87), Llama 3.2 (0.52); much worse on OLMo2 (0.14), Phi-4 mini (0.21),
+  Qwen2.5-3B (0.32). Val macro-F1 was still rising at epoch 4 (0.455, 0.525, 0.507, 0.551), so it
+  is probably undertrained; untried: more epochs, deberta-v3-base. Results in `results/finetune/`
+  (metrics.json, confusion_full.png, test_probs.jsonl); the model (432 MB) stays out of git.
 
 ## Next steps (in order)
-1. Run Day 3 on Kaggle; commit `results/finetune/` (not the model).
+1. (Done) Day 3 run. Optional: retry with more epochs / deberta-v3-base to see if it beats the baseline.
 2. Family tree: model-to-model similarity from the confusion/probabilities, then
    hierarchical clustering -> dendrogram. Check whether families cluster without labels.
 3. Perplexity fingerprint (open models only): score each test text under each open
