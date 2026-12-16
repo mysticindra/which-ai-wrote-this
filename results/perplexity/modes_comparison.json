@@ -1,0 +1,193 @@
+{
+ "plain": {
+  "author_accuracy_full": 0.9161,
+  "author_macro_f1_full": 0.9141,
+  "raw_argmin_accuracy_full": 0.8291,
+  "author_accuracy_by_length": {
+   "25": 0.2991,
+   "50": 0.5939,
+   "100": 0.8161,
+   "150": 0.8757
+  },
+  "false_reject_on_candidates": 0.0536,
+  "unknown_rejected": {
+   "claude-sonnet-5.5": 0.9535,
+   "gemini-4-hydrogen": 0.8889,
+   "human": 0.9301
+  },
+  "unknown_auroc": {
+   "claude-sonnet-5.5": 0.9815,
+   "gemini-4-hydrogen": 0.9739,
+   "human": 0.9657
+  },
+  "leave_one_model_out": {
+   "llama3.1-8b": {
+    "rejected": 0.021,
+    "nearest": {
+     "llama3.2-3b": 0.807,
+     "qwen3-8b": 0.086,
+     "smollm2-1.7b": 0.057
+    }
+   },
+   "llama3.2-3b": {
+    "rejected": 0.021,
+    "nearest": {
+     "llama3.1-8b": 0.743,
+     "smollm2-1.7b": 0.143,
+     "qwen3-8b": 0.086
+    }
+   },
+   "mistral-7b": {
+    "rejected": 0.0979,
+    "nearest": {
+     "olmo2-7b": 0.24,
+     "qwen3-8b": 0.217,
+     "qwen2.5-3b": 0.194
+    }
+   },
+   "olmo2-7b": {
+    "rejected": 0.2937,
+    "nearest": {
+     "phi4-mini": 0.307,
+     "qwen2.5-3b": 0.267,
+     "qwen3-8b": 0.228
+    }
+   },
+   "phi4-mini": {
+    "rejected": 0.2657,
+    "nearest": {
+     "qwen3-8b": 0.39,
+     "qwen2.5-3b": 0.371,
+     "olmo2-7b": 0.152
+    }
+   },
+   "qwen2.5-3b": {
+    "rejected": 0.3706,
+    "nearest": {
+     "qwen3-8b": 0.611,
+     "qwen2.5-7b": 0.167,
+     "smollm2-1.7b": 0.078
+    }
+   },
+   "qwen2.5-7b": {
+    "rejected": 0.3357,
+    "nearest": {
+     "qwen2.5-3b": 0.453,
+     "phi4-mini": 0.179,
+     "qwen3-8b": 0.147
+    }
+   },
+   "qwen3-8b": {
+    "rejected": 0.2238,
+    "nearest": {
+     "phi4-mini": 0.324,
+     "qwen2.5-3b": 0.261,
+     "olmo2-7b": 0.18
+    }
+   },
+   "smollm2-1.7b": {
+    "rejected": 0.2657,
+    "nearest": {
+     "qwen3-8b": 0.495,
+     "qwen2.5-3b": 0.21,
+     "llama3.2-3b": 0.162
+    }
+   }
+  }
+ },
+ "chat": {
+  "author_accuracy_full": 0.9744,
+  "author_macro_f1_full": 0.9741,
+  "raw_argmin_accuracy_full": 0.9394,
+  "author_accuracy_by_length": {
+   "25": 0.488,
+   "50": 0.767,
+   "100": 0.9483,
+   "150": 0.9832
+  },
+  "false_reject_on_candidates": 0.0591,
+  "unknown_rejected": {
+   "claude-sonnet-5.5": 0.9767,
+   "gemini-4-hydrogen": 0.9333,
+   "human": 0.965
+  },
+  "unknown_auroc": {
+   "claude-sonnet-5.5": 0.9853,
+   "gemini-4-hydrogen": 0.9827,
+   "human": 0.9821
+  },
+  "leave_one_model_out": {
+   "llama3.1-8b": {
+    "rejected": 0.035,
+    "nearest": {
+     "llama3.2-3b": 0.978,
+     "smollm2-1.7b": 0.022
+    }
+   },
+   "llama3.2-3b": {
+    "rejected": 0.035,
+    "nearest": {
+     "llama3.1-8b": 0.906,
+     "smollm2-1.7b": 0.072,
+     "qwen3-8b": 0.014
+    }
+   },
+   "mistral-7b": {
+    "rejected": 0.1748,
+    "nearest": {
+     "phi4-mini": 0.263,
+     "olmo2-7b": 0.186,
+     "qwen2.5-7b": 0.161
+    }
+   },
+   "olmo2-7b": {
+    "rejected": 0.3566,
+    "nearest": {
+     "qwen2.5-7b": 0.283,
+     "phi4-mini": 0.25,
+     "qwen2.5-3b": 0.185
+    }
+   },
+   "phi4-mini": {
+    "rejected": 0.3287,
+    "nearest": {
+     "qwen3-8b": 0.24,
+     "olmo2-7b": 0.219,
+     "qwen2.5-3b": 0.198
+    }
+   },
+   "qwen2.5-3b": {
+    "rejected": 0.3986,
+    "nearest": {
+     "qwen2.5-7b": 0.581,
+     "smollm2-1.7b": 0.174,
+     "phi4-mini": 0.093
+    }
+   },
+   "qwen2.5-7b": {
+    "rejected": 0.4196,
+    "nearest": {
+     "phi4-mini": 0.361,
+     "qwen2.5-3b": 0.277,
+     "olmo2-7b": 0.133
+    }
+   },
+   "qwen3-8b": {
+    "rejected": 0.2727,
+    "nearest": {
+     "phi4-mini": 0.337,
+     "qwen2.5-7b": 0.317,
+     "olmo2-7b": 0.163
+    }
+   },
+   "smollm2-1.7b": {
+    "rejected": 0.3846,
+    "nearest": {
+     "llama3.2-3b": 0.375,
+     "qwen2.5-3b": 0.216,
+     "llama3.1-8b": 0.148
+    }
+   }
+  }
+ }
+}

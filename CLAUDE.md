@@ -90,8 +90,20 @@ accuracy + macro-F1 + per-class F1 + row-normalised confusion matrix.
   on 1517/1518 rows, so its standalone numbers here (49.6 / 0.536) differ from the committed run by one
   sample. `results/finetune/probs_by_condition.jsonl` (5.6 MB) holds the val/test probs for every
   length condition.
+- Perplexity fingerprint (`results/perplexity/`, Kaggle T4 x2, all 9 open models, both modes, no
+  failures; local re-analysis matches Kaggle's metrics). 9-way author ID on test (1,287 open-model texts,
+  chance 11%), **plain mode (primary): 91.6% acc, macro-F1 0.914** (raw argmin 82.9% / 0.786); first
+  25/50/100/150 words: 29.9 / 59.4 / 81.6 / 87.6%. Weakest is Qwen3-8B (F1 0.74; raw argmin never
+  picks it). Chat mode: 97.4% / 0.974. Unknown-author threshold (plain): false-rejects 5.4% of
+  candidate texts and rejects human 93% (n=143), Claude 95% (n=43), Gemini 89% (n=45), AUROC
+  0.97-0.98. I had expected fluent closed-model text to slip through; it mostly did not.
+  **But an unseen open model is mostly accepted** (leave-one-model-out rejection 2-37% plain, 4-42%
+  chat), so the threshold is not a general "none of these" detector. Caveats: this is white-box (the
+  scoring weights are the generating weights, and it cannot name closed models or humans), 9-way, so
+  it is NOT comparable to the 12-class baseline/ensemble numbers; chat mode roughly recreates the
+  generation setup, so it flatters itself for a demo that only receives pasted text.
 
-### Hypothesis: "teacher tree, not vendor tree" (post hoc, partly supported, untested)
+### Hypothesis: "teacher tree, not vendor tree" (post hoc, weakly tested)
 Observation (family tree above): Llama 3.1 8B / 3.2 3B are the closest pair; Qwen2.5 3B / 7B are
 close but Qwen3-8B is not near them; Phi-4 mini and OLMo2 pair up with no shared vendor.
 Hypothesis: a model's writing style is shaped more by what taught it (distillation or the
@@ -135,25 +147,23 @@ Qwen2.5 model; P3: Phi-4 mini and OLMo2 are each other's nearest model. If two o
 hypothesis from the write-up. Closed-model teachers (GPT-4o, Claude 3.5) cannot be tested: no budget,
 and no new closed-model data.
 
+**Outcome (plain mode, full text): P1 pass, P2 pass, P3 FAIL.** One failure, so by the rule above the
+hypothesis stays, but only as a hypothesis.
+- P1 pass: Llama 3.2 held out -> Llama 3.1 (74% of accepted texts); reverse 81% (chat 91% / 98%). Both
+  "same vendor" and "teacher" predict this, so it does not tell them apart.
+- P2 pass, weakly: Qwen3-8B's nearest is Phi-4 mini (32%), then Qwen2.5-3B (26%). Chat: Phi-4 mini 34%
+  vs Qwen2.5-7B 32%, nearly tied. A "nearest is not Qwen2.5" prediction is easy to pass (6 of the 8
+  other models are not Qwen2.5). In the other direction Qwen2.5-3B held out goes to Qwen3-8B (61%).
+- P3 fail: OLMo2 held out -> Phi-4 mini (31%, barely ahead of Qwen2.5-3B 27%), but Phi-4 mini held out
+  -> Qwen3-8B (39%), OLMo2 only 15%. Chat fails too. This was the prediction that best separated
+  "teacher" from "vendor", and the Phi + OLMo pairing from the confusion tree did not reproduce.
+
 ## Next steps (in order)
 1. (Done) Day 3 run. Optional: retry with more epochs / deberta-v3-base to see if it beats the baseline.
 2. (Done, first pass) Family tree. Possible extras: perplexity-based distances (step 3) as an
    independent view; bootstrap the test set to put error bars on the pair ranks.
-3. Perplexity fingerprint (open models only): **code + notebook ready; pushed to Kaggle, results pending.** On Kaggle run
-   `notebooks/day4_kaggle_perplexity.ipynb` (T4 x2, HF_TOKEN secret, ~1.5-2.5 h, resumable), then commit
-   `results/perplexity/` (scores are small). Design: score val+test texts under each of the 9 open
-   models, in two modes: **plain** (no prompt; PRIMARY, since the demo has no prompt) and **chat** (the
-   text as the assistant reply to the fixed message "Please write a helpful response." in each model's
-   chat template, only the reply scored; a comparison); full text capped at 400 words plus first
-   25/50/100/150 words; `modes_comparison.json` puts the two side by side; per-model
-   calibration = z-score of mean NLL/token over all val texts; author = argmin z (raw argmin shown as
-   the uncalibrated comparison); unknown-author threshold tau = 95th percentile of min-z over val
-   texts of the candidate models themselves (no unknown-author text used to set it); reported on test:
-   rejection rate for human/Claude/Gemini, AUROC, and a leave-one-model-out simulation of an unseen LLM
-   (rejection rate + nearest model; this is where the predictions P1-P3 above get checked). It was
-   smoke-tested end to end only with tiny stand-in models on CPU, so expect to fix small things on the
-   first real run. Likely outcome to be ready for: Claude and Gemini texts are fluent and may NOT be
-   rejected, since low perplexity is not the same as "written by one of these nine".
+3. (Done) Perplexity fingerprint, see Results. Rerun: `notebooks/day4_kaggle_perplexity.ipynb` (T4 x2,
+   HF_TOKEN secret), then `src/perplexity_fingerprint.py` on CPU from the committed scores.
 4. Learning curve for the closed models: accuracy vs 10/25/50/90 training samples.
 5. Robustness: masked vs raw text, markdown stripped, location/date leak ablation.
 6. Demo: Hugging Face Space (paste text -> probabilities + highlighted tells).
