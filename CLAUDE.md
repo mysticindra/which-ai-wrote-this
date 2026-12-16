@@ -139,10 +139,13 @@ and no new closed-model data.
 1. (Done) Day 3 run. Optional: retry with more epochs / deberta-v3-base to see if it beats the baseline.
 2. (Done, first pass) Family tree. Possible extras: perplexity-based distances (step 3) as an
    independent view; bootstrap the test set to put error bars on the pair ranks.
-3. Perplexity fingerprint (open models only): **code + notebook ready, not yet run.** On Kaggle run
+3. Perplexity fingerprint (open models only): **code + notebook ready; pushed to Kaggle, results pending.** On Kaggle run
    `notebooks/day4_kaggle_perplexity.ipynb` (T4 x2, HF_TOKEN secret, ~1.5-2.5 h, resumable), then commit
    `results/perplexity/` (scores are small). Design: score val+test texts under each of the 9 open
-   models (no prompt; full text capped at 400 words plus first 25/50/100/150 words); per-model
+   models, in two modes: **plain** (no prompt; PRIMARY, since the demo has no prompt) and **chat** (the
+   text as the assistant reply to the fixed message "Please write a helpful response." in each model's
+   chat template, only the reply scored; a comparison); full text capped at 400 words plus first
+   25/50/100/150 words; `modes_comparison.json` puts the two side by side; per-model
    calibration = z-score of mean NLL/token over all val texts; author = argmin z (raw argmin shown as
    the uncalibrated comparison); unknown-author threshold tau = 95th percentile of min-z over val
    texts of the candidate models themselves (no unknown-author text used to set it); reported on test:

@@ -1,7 +1,10 @@
 """Perplexity fingerprint, step 2 (CPU): from per-model NLL scores to authors, with
 per-model calibration and an unknown-author threshold.
 
-Input: results/perplexity/scores/<model>.jsonl from perplexity_score.py.
+Input: results/perplexity/scores/<model>.jsonl (plain text, the PRIMARY mode: the demo
+has no prompt) and, if present, scores_chat/<model>.jsonl (the text as an assistant reply
+in each model's chat template, a comparison) from perplexity_score.py. The identical
+analysis is run on each mode separately.
 For text x and open model m, s_m(x) = mean NLL per token (lower = m finds x likelier).
 
 Why calibrate: raw argmin_m s_m(x) mostly picks whichever model is best at
@@ -29,7 +32,8 @@ out, only samples with >= n words for the first-n-words conditions):
     (a family signal that needs no labels).
 
   python src/perplexity_fingerprint.py
-Writes results/perplexity/: metrics.json, confusion_full.png
+Writes results/perplexity/: metrics.json, confusion_full.png (plain, primary),
+chat/metrics.json + chat/confusion_full.png (chat mode), modes_comparison.json
 """
 import argparse
 import json
@@ -132,21 +136,11 @@ def analyse(rows, scores, cond, models):
     return out
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--scores", default="results/perplexity/scores")
-    ap.add_argument("--data", default="data/clean/dataset.jsonl")
-    ap.add_argument("--out", default="results/perplexity")
-    args = ap.parse_args()
-
-    scores = load_scores(args.scores)
+def run_mode(rows, score_dir, out_dir, name):
+    scores = load_scores(score_dir)
     models = sorted(scores)
-    print("candidate models:", models)
-    rows = [r for r in read_jsonl(args.data) if "web_search" not in r["flags"]]
-    counts = Counter(r["label"] for r in rows)
-    rows = [r for r in rows if counts[r["label"]] >= MIN_CLASS]
-    os.makedirs(args.out, exist_ok=True)
-
+    print(f"\n##### mode: {name}  candidate models: {models}")
+    os.makedirs(out_dir, exist_ok=True)
     full = analyse(rows, scores, None, models)
     curve = [analyse(rows, scores, n, models) for n in LENGTHS]
     for c in [full] + curve:
@@ -160,11 +154,59 @@ def main():
     print("leave-one-model-out (full text): rejected-as-unknown / nearest model")
     for h, v in full["leave_one_model_out"].items():
         print(f"  {h:14s} {v['rejected_as_unknown']:.2f}  nearest {v['nearest_when_accepted']}")
-    with open(os.path.join(args.out, "metrics.json"), "w", encoding="utf-8") as f:
-        json.dump({"full": full, "length_curve": curve}, f, indent=1)
-    plot_confusion(full["author"], os.path.join(args.out, "confusion_full.png"),
-                   method="Perplexity fingerprint (calibrated argmin)")
-    print(f"wrote {args.out}/metrics.json, confusion_full.png")
+    with open(os.path.join(out_dir, "metrics.json"), "w", encoding="utf-8") as f:
+        json.dump({"mode": name, "full": full, "length_curve": curve}, f, indent=1)
+    plot_confusion(full["author"], os.path.join(out_dir, "confusion_full.png"),
+                   method=f"Perplexity fingerprint, {name} mode (calibrated argmin)")
+    return {"full": full, "length_curve": curve}
+
+
+def compare(res):
+    """Small side-by-side of the modes (plain first = primary)."""
+    out = {}
+    for name, r in res.items():
+        f = r["full"]
+        out[name] = {
+            "author_accuracy_full": f["author"]["accuracy"], "author_macro_f1_full": f["author"]["macro_f1"],
+            "raw_argmin_accuracy_full": f["author_raw_argmin"]["accuracy"],
+            "author_accuracy_by_length": {str(c["n_words"]): c["author"]["accuracy"] for c in r["length_curve"]},
+            "false_reject_on_candidates": f["unknown_detection"]["false_reject_on_candidates"],
+            "unknown_rejected": {s: v["rejected_as_unknown"] for s, v in f["unknown_detection"]["sources"].items()},
+            "unknown_auroc": {s: v["auroc_vs_candidates"] for s, v in f["unknown_detection"]["sources"].items()},
+            "leave_one_model_out": {h: {"rejected": v["rejected_as_unknown"], "nearest": v["nearest_when_accepted"]}
+                                    for h, v in f["leave_one_model_out"].items()}}
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", default="results/perplexity", help="holds scores/ (plain) and scores_chat/ (chat)")
+    ap.add_argument("--data", default="data/clean/dataset.jsonl")
+    args = ap.parse_args()
+
+    rows = [r for r in read_jsonl(args.data) if "web_search" not in r["flags"]]
+    counts = Counter(r["label"] for r in rows)
+    rows = [r for r in rows if counts[r["label"]] >= MIN_CLASS]
+
+    modes = [("plain", "scores", args.root), ("chat", "scores_chat", os.path.join(args.root, "chat"))]
+    res = {}
+    for name, sub, out_dir in modes:
+        d = os.path.join(args.root, sub)
+        if os.path.isdir(d) and any(f.endswith(".jsonl") for f in os.listdir(d)):
+            res[name] = run_mode(rows, d, out_dir, name)
+        else:
+            print(f"(no {name} scores in {d}, skipped)")
+    cmp = compare(res)
+    with open(os.path.join(args.root, "modes_comparison.json"), "w", encoding="utf-8") as f:
+        json.dump(cmp, f, indent=1)
+    if len(res) == 2:
+        print("\n== plain (primary) vs chat, full text ==")
+        for k in ("author_accuracy_full", "author_macro_f1_full", "raw_argmin_accuracy_full", "false_reject_on_candidates"):
+            print(f"  {k:28s} plain {cmp['plain'][k]:.3f}   chat {cmp['chat'][k]:.3f}")
+        for src in cmp["plain"]["unknown_rejected"]:
+            print(f"  rejected as unknown: {src:18s} plain {cmp['plain']['unknown_rejected'][src]:.2f}   "
+                  f"chat {cmp['chat']['unknown_rejected'][src]:.2f}")
+    print(f"\nwrote {args.root}/metrics.json (plain), chat/metrics.json, modes_comparison.json")
 
 
 if __name__ == "__main__":
