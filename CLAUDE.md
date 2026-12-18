@@ -43,6 +43,8 @@ Write any reflections or write-ups in first person from his perspective.
 | fine-tune | `src/finetune_classifier.py` | Kaggle GPU (`notebooks/day3_kaggle_finetune.ipynb`) |
 | ensemble | `src/finetune_probs.py` (val/test probs of the saved model, ~45 min CPU) then `src/ensemble.py` | CPU |
 | family tree | `src/family_tree.py` | CPU |
+| learning curve (closed models) | `src/learning_curve.py` | CPU, ~25 min |
+| robustness | `src/robustness.py --stage ft` (roberta on raw / stripped test text, ~1 h CPU) then `--stage eval`; helpers in `src/variants.py`, `src/textvariants.py` | CPU |
 | perplexity fingerprint | `src/perplexity_score.py` -> `src/perplexity_fingerprint.py` | Kaggle GPU for scoring (`notebooks/day4_kaggle_perplexity.ipynb`), CPU for analysis |
 
 Evaluation protocol (keep identical across methods): exclude web_search rows, keep
@@ -103,7 +105,43 @@ accuracy + macro-F1 + per-class F1 + row-normalised confusion matrix.
   it is NOT comparable to the 12-class baseline/ensemble numbers; chat mode roughly recreates the
   generation setup, so it flatters itself for a demo that only receives pasted text.
 
-### Hypothesis: "teacher tree, not vendor tree" (post hoc, weakly tested)
+- Learning curve, closed models (`src/learning_curve.py`, `results/learning_curve/`, baseline only, full text,
+  same test set, 5 random draws per size, other classes untouched). Claude has only 85 train samples after
+  cleaning (Gemini 90), so the "90" point is "all". Test F1 for Claude / Gemini by training samples per
+  closed model: 10: 0.05 / 0.00 (they are essentially never predicted); 25: 0.79 / 0.50; 50: 0.91 / 0.73;
+  all: 0.94 / 0.85 (draw sd 0.01-0.05). Overall accuracy barely moves (50.8 / 52.3 / 54.8 / 54.7%)
+  because closed texts are only 6% of the test set; macro-F1 0.43 / 0.52 / 0.57 / 0.58. Gemini is still
+  rising at 90 (+12 pp F1 from 50), Claude is nearly flat (+3 pp): Gemini would probably gain from more
+  samples, but we are not collecting more. Test noise is separate: 43 Claude and 45 Gemini texts, one text
+  is ~2.3 pp of recall. No ensemble curve: its roberta member would need a GPU retrain per draw, and the
+  committed roberta has seen all closed training samples, so reusing it would leak.
+- Robustness (`src/robustness.py`, `results/robustness/metrics.json`; full text; paired prompt-level
+  bootstrap CI of variant minus default on the same test rows). "Retrained" = baseline refit on that
+  version of the text; "deployed" = the default model (trained on masked text; for the ensemble also the
+  default roberta and calibration, nothing re-chosen) applied to it. The ensemble cannot be retrained on
+  CPU, so it has deployed numbers only. Default: baseline 54.7%, ensemble 58.2% (reproduced exactly).
+  - **raw vs masked text: no effect.** Baseline retrained on raw 54.2% (-0.4 pp, CI [-1.3, +0.4]);
+    deployed on raw 54.7% (0.0); ensemble deployed on raw 58.0% (-0.2 pp, CI [-0.7, +0.3]). So the
+    [LOC]/[DATE] masking neither helps nor hurts. (Side finding: the date mask is case-insensitive, so
+    modal "may" became [DATE] in 826+ texts of every source; harmless for accuracy per this check.)
+  - **location/date-leak rows removed (46 of 1,518 test rows; 13 are closed-model rows): no effect.**
+    Baseline retrained without them 54.9% (default on the same rows 54.5%, +0.3 pp, CI [-1.0, +1.6]);
+    deployed models score the same on the remaining rows (baseline 54.5%, ensemble 58.1%). Flagged closed
+    rows are, if anything, a bit easier (13 rows: baseline 92%, ensemble 100%, vs 80% / 89% on the other 75
+    closed rows), too few rows to say more. Leaks are not what the detectors rely on.
+  - **markdown stripped: the one big effect.** Removing headings, bullets, bold, tables, links and code marks
+    (leaves 4 of 10,291 texts with any markup) costs the baseline 3.6 pp when retrained (51.0%, CI
+    [-5.3, -1.9]; Claude F1 0.94 -> 0.82, Gemini unchanged 0.85) and 9.5 pp when deployed without
+    retraining (45.1%; Claude F1 0.44, Gemini 0.27). The ensemble deployed on stripped text drops 7.4 pp
+    (50.7%, CI [-9.2, -5.6]; Claude F1 0.96 -> 0.82, Gemini 0.93 -> 0.64, macro-F1 0.617 -> 0.515).
+    Formatting is a real part of the signal, especially for Claude. This matters for the demo: text copied
+    out of a chat window often arrives without the ** and # marks. The retrained baseline suggests most of
+    the accuracy can be recovered by training on stripped text; the ensemble would need a GPU retrain of
+    roberta on stripped text to know (untried).
+  Limits: full text only (not the 25-150 word conditions); one test split; the closed rows are small (43 /
+  45), so per-class closed numbers carry roughly +-7 pp of sampling noise.
+
+### Hypothesis: "teacher tree, not vendor tree" (post hoc, INCONCLUSIVE)
 Observation (family tree above): Llama 3.1 8B / 3.2 3B are the closest pair; Qwen2.5 3B / 7B are
 close but Qwen3-8B is not near them; Phi-4 mini and OLMo2 pair up with no shared vendor.
 Hypothesis: a model's writing style is shaped more by what taught it (distillation or the
@@ -137,9 +175,14 @@ none says anything about writing style):
   prompts are synthesised with GPT-4o-2024-08-06, math solutions are written by GPT-4o and Python
   solutions by claude-3-5-sonnet. That is a documented GPT-4o contribution, but to the math, code and
   instruction-following slices, not necessarily to the open-ended answers our Dolly prompts elicit.
-Verdict: **keep as a hypothesis, not as a result.** Llama is well supported; Qwen3 is mixed; Phi +
-OLMo "share a GPT-4-family teacher" is plausible but second-hand on the Phi side. Don't write it up as
-"models inherit their teacher's style": nobody has measured that here.
+Status: **inconclusive** (decided after the perplexity run, see Outcome below). What IS supported:
+Llama 3.2 3B was distilled from Llama 3.1 8B/70B (Meta's model card), and the two are each other's nearest
+model in the confusion-based tree and in the perplexity leave-one-model-out table. That is all the
+write-up may say, and it fits "same vendor, same recipe" just as well as "teacher". NOT supported or not
+tested: Qwen3-8B (partial sources, and its perplexity-nearest model is a Phi, not a Qwen2.5, but only
+weakly), Phi-4 mini and OLMo2 sharing a GPT-4-family teacher (second-hand sources; their pairing did not
+reproduce under perplexity). Don't write it up as "models inherit their teacher's style": nobody has
+measured that here, and closed-model teachers cannot be tested (no budget, no new closed-model data).
 Pre-registered predictions for the perplexity run (written before it ran, so they can fail): in the
 leave-one-model-out table (`results/perplexity/metrics.json`) P1: with Llama 3.2 3B held out the
 nearest accepted model is Llama 3.1 8B (and the reverse); P2: Qwen3-8B's nearest model is not a
@@ -147,8 +190,8 @@ Qwen2.5 model; P3: Phi-4 mini and OLMo2 are each other's nearest model. If two o
 hypothesis from the write-up. Closed-model teachers (GPT-4o, Claude 3.5) cannot be tested: no budget,
 and no new closed-model data.
 
-**Outcome (plain mode, full text): P1 pass, P2 pass, P3 FAIL.** One failure, so by the rule above the
-hypothesis stays, but only as a hypothesis.
+**Outcome (plain mode, full text): P1 pass, P2 pass, P3 FAIL.** One failure, so the "two or more fail"
+rule does not drop it, but the two passes cannot tell "teacher" from "vendor", so it is inconclusive.
 - P1 pass: Llama 3.2 held out -> Llama 3.1 (74% of accepted texts); reverse 81% (chat 91% / 98%). Both
   "same vendor" and "teacher" predict this, so it does not tell them apart.
 - P2 pass, weakly: Qwen3-8B's nearest is Phi-4 mini (32%), then Qwen2.5-3B (26%). Chat: Phi-4 mini 34%
@@ -164,8 +207,9 @@ hypothesis stays, but only as a hypothesis.
    independent view; bootstrap the test set to put error bars on the pair ranks.
 3. (Done) Perplexity fingerprint, see Results. Rerun: `notebooks/day4_kaggle_perplexity.ipynb` (T4 x2,
    HF_TOKEN secret), then `src/perplexity_fingerprint.py` on CPU from the committed scores.
-4. Learning curve for the closed models: accuracy vs 10/25/50/90 training samples.
-5. Robustness: masked vs raw text, markdown stripped, location/date leak ablation.
+4. (Done) Learning curve for the closed models, see Results.
+5. (Done on CPU) Robustness, see Results. Open: roberta retrained on markdown-stripped text (Kaggle GPU) to see
+   whether the ensemble recovers like the baseline does; 25-150 word versions of the robustness checks.
 6. Demo: Hugging Face Space (paste text -> probabilities + highlighted tells).
 7. Write-up/README in first person; resume bullet with real numbers.
 
