@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><pre id="result">running</pre>
+<script type="module">
+import { loadRoberta } from "../roberta.js";
+const post = (o) => fetch("/report/dbg2", { method: "POST", body: JSON.stringify(o) });
+try {
+  const r = await loadRoberta({ modelId: "roberta", localPath: "/models_local/" });
+  const ref = await (await fetch("reference.json")).json();
+  const t = ref[22];
+  const enc = r.tokenizer(t.masked, { truncation: true, max_length: 512 });
+  const ids = Array.from(enc.input_ids.data, Number);
+  let k = 0; while (k < ids.length && ids[k] === t.token_ids[k]) k++;
+  const full = r.tokenizer(t.masked, { truncation: false });
+  post({ firstDiff: k, js: ids.slice(Math.max(0, k - 3), k + 4), py: t.token_ids.slice(Math.max(0, k - 3), k + 4), jsLast: ids.slice(-3), pyLast: t.token_ids.slice(-3),
+         fullLen: full.input_ids.dims[1], nonAscii: [...t.masked].filter((c) => c.charCodeAt(0) > 127).slice(0, 10) });
+} catch (e) { post("ERROR " + (e.stack || e)); }
+</script>

@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>roberta</title><pre id="result">running</pre>
+<script type="module">
+import { loadRoberta, robertaProbs } from "../roberta.js";
+const out = document.getElementById("result");
+const post = (o) => fetch("/report/roberta", { method: "POST", body: typeof o === "string" ? o : JSON.stringify(o) });
+try {
+  const t0 = performance.now();
+  const r = await loadRoberta({ modelId: "roberta", localPath: "/models_local/" });
+  const tLoad = performance.now() - t0;
+  const ref = await (await fetch("reference.json")).json();
+  const q8 = await (await fetch("reference_q8.json")).json();
+  let idBad = 0, maxP = 0, agree = 0, n = 0, tInf = 0;
+  const bad = [];
+  for (let i = 0; i < q8.length; i++) {
+    const t1 = performance.now();
+    const res = await robertaProbs(r, ref[i].masked);
+    tInf += performance.now() - t1; n++;
+    if (JSON.stringify(res.ids) !== JSON.stringify(ref[i].token_ids)) { idBad++; bad.push([i, ref[i].masked.slice(0, 50), res.ids.length, ref[i].token_ids.length]); }
+    let d = 0; res.probs.forEach((p, k) => { d = Math.max(d, Math.abs(p - q8[i][k])); });
+    maxP = Math.max(maxP, d);
+    if (res.probs.indexOf(Math.max(...res.probs)) === q8[i].indexOf(Math.max(...q8[i]))) agree++;
+  }
+  out.textContent = JSON.stringify({ loadSeconds: +(tLoad / 1000).toFixed(1), texts: n, secondsPerText: +(tInf / n / 1000).toFixed(2),
+    tokenIdMismatch: idBad, maxProbDiffVsPythonOnnx: maxP, argmaxAgree: agree, bad: bad.slice(0, 5) }, null, 1);
+post(out.textContent);
+} catch (e) { out.textContent = "ERROR " + (e.stack || e); post(out.textContent); }
+</script>

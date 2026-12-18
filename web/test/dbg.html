@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><pre id="r"></pre><script type="module">
+import { charWbNgrams } from "../featurizer.js";
+const t="Emoji and accents: café über naïve 😀🚀 日本語のテキスト İstanbul Σίσυφος.";
+const toks=[...t.matchAll(/[\p{L}\p{N}_]+|[^\p{L}\p{N}_\s]/gu)].map(m=>m[0].toLowerCase());
+const cg=[]; t.split(/\s+/).forEach(w=>cg.push(...charWbNgrams(w.toLowerCase())));
+document.getElementById("r").textContent=JSON.stringify(toks)+"\n"+cg.length+" "+JSON.stringify(cg.filter(g=>/[^\x00-\x7f]/.test(g)).slice(0,60));
+</script>

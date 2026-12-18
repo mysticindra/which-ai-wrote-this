@@ -1,0 +1,41 @@
+<!doctype html><meta charset="utf-8"><title>e2e</title><pre id="result">running</pre>
+<iframe id="f" src="../index.html?local=/models_local/&model=roberta" style="width:900px;height:900px"></iframe>
+<script type="module">
+const out = document.getElementById("result");
+const post = (o) => fetch("/report/e2e", { method: "POST", body: JSON.stringify(o) });
+try {
+  const f = document.getElementById("f");
+  await new Promise((r) => f.addEventListener("load", r));
+  const w = f.contentWindow;
+  const t0 = performance.now();
+  await w.__app.ready;
+  const loadS = (performance.now() - t0) / 1000;
+  const status = w.document.getElementById("status").textContent;
+  const ref = await (await fetch("reference.json")).json();
+  const exp = await (await fetch("reference_e2e.json")).json();
+  let maxDiff = 0, topAgree = 0, n = 0, secs = 0;
+  const rows = [];
+  for (const e of exp) {
+    const t1 = performance.now();
+    const r = await w.__app.analyse(ref[e.i].raw);
+    secs += (performance.now() - t1) / 1000; n++;
+    let d = 0; r.probs.forEach((p, k) => { d = Math.max(d, Math.abs(p - e.probs[k])); });
+    maxDiff = Math.max(maxDiff, d);
+    if (r.top === e.top) topAgree++; else rows.push([e.i, r.top, e.top, d]);
+  }
+  // drive the real UI once: type, click, read the DOM
+  const doc = w.document;
+  doc.getElementById("input").value = ref[3].raw;
+  doc.getElementById("go").click();
+  await new Promise((r) => setTimeout(r, 15000));
+  const result = {
+    status, loadSeconds: +loadS.toFixed(1), analysed: n, secondsPerAnalysis: +(secs / n).toFixed(2),
+    maxProbDiffVsPython: maxDiff, topAgree, disagreements: rows,
+    ui: { resultVisible: !doc.getElementById("result").hidden, summary: doc.getElementById("summary").innerText.slice(0, 300),
+          nBars: doc.querySelectorAll("#bars .row").length, nHighlighted: doc.querySelectorAll("#highlight .w").length,
+          nWarnings: doc.querySelectorAll("#warnings li").length, limitsChars: doc.getElementById("limits").innerText.length,
+          limitsHead: doc.getElementById("limits").innerText.slice(0, 700) },
+  };
+  out.textContent = JSON.stringify(result, null, 1); post(result);
+} catch (e) { out.textContent = "ERROR " + (e.stack || e); post("ERROR " + (e.stack || e)); }
+</script>

@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 results/cache/
 results/finetune/model/
+demo/artifacts/baseline.joblib
+__pycache__/
+web/models_local/
+web/data/vocab_*.json
+web/data/weights.bin

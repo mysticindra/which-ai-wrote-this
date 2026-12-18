@@ -1,0 +1,7 @@
+{
+ "scale": 4.069,
+ "temperature": 1.197,
+ "weight_baseline": 0.6,
+ "low_confidence_threshold": 0.4,
+ "baseline_C": 1.0
+}

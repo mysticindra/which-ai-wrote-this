@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which AI wrote this?</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Which AI wrote this?</h1>
+  <p class="lead">Paste a text and see which of 12 sources (a human, nine open models, Claude, Gemini) it most resembles,
+  and which words drove the guess. <strong>Please read the limits below the result.</strong></p>
+  <p class="privacy">Everything runs in your browser: the text you paste is never sent to a server. The first visit downloads
+  about 140&nbsp;MB of models (cached afterwards).</p>
+
+  <div id="status" class="status" role="status">Starting…</div>
+  <div id="bar" class="loadbar" hidden><div id="barfill"></div></div>
+
+  <label for="input">Text to analyse (English, ideally 150+ words, formatting kept)</label>
+  <textarea id="input" rows="12" placeholder="Paste text here" disabled></textarea>
+  <button id="go" disabled>Analyse</button>
+
+  <section id="result" hidden>
+    <div id="summary"></div>
+    <ul id="warnings"></ul>
+    <h2>Scores over the 12 sources</h2>
+    <div id="bars"></div>
+    <h2>Why this guess</h2>
+    <p id="explain-head"></p>
+    <div id="highlight"></div>
+    <div id="explain-tail"></div>
+  </section>
+
+  <section id="limits"></section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

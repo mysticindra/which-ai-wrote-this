@@ -1,0 +1,17 @@
+{
+ "n_test": 1518,
+ "fp32": {
+  "roberta_alone_accuracy": 0.496,
+  "ensemble_accuracy": 0.5817,
+  "ensemble_macro_f1": 0.6172
+ },
+ "int8": {
+  "roberta_alone_accuracy": 0.4888,
+  "ensemble_accuracy": 0.5823,
+  "ensemble_macro_f1": 0.6182
+ },
+ "roberta_argmax_agreement": 0.9045,
+ "ensemble_argmax_agreement": 0.9651,
+ "max_abs_prob_diff_roberta": 0.427,
+ "mean_abs_prob_diff_roberta": 0.0111
+}

@@ -45,6 +45,7 @@ Write any reflections or write-ups in first person from his perspective.
 | family tree | `src/family_tree.py` | CPU |
 | learning curve (closed models) | `src/learning_curve.py` | CPU, ~25 min |
 | robustness | `src/robustness.py --stage ft` (roberta on raw / stripped test text, ~1 h CPU) then `--stage eval`; helpers in `src/variants.py`, `src/textvariants.py` | CPU |
+| demo | `src/build_demo.py` (artifacts + the page's numbers, `demo/artifacts/`, `results/demo/artifact_check.json`) -> `src/web_q8_eval.py` (what the int8 browser model scores) -> `src/build_web.py` (n-gram model as browser files + Python reference vectors); page in `web/` (`index.html`, `app.js`, `featurizer.js`, `roberta.js`); `demo/` is the Python reference (detector + a Gradio app that needs a paid HF Space) | CPU |
 | perplexity fingerprint | `src/perplexity_score.py` -> `src/perplexity_fingerprint.py` | Kaggle GPU for scoring (`notebooks/day4_kaggle_perplexity.ipynb`), CPU for analysis |
 
 Evaluation protocol (keep identical across methods): exclude web_search rows, keep
@@ -210,10 +211,37 @@ rule does not drop it, but the two passes cannot tell "teacher" from "vendor", s
 4. (Done) Learning curve for the closed models, see Results.
 5. (Done on CPU) Robustness, see Results. Open: roberta retrained on markdown-stripped text (Kaggle GPU) to see
    whether the ensemble recovers like the baseline does; 25-150 word versions of the robustness checks.
-6. Demo: Hugging Face Space (paste text -> probabilities + highlighted tells).
+6. (Done) Demo: **static Hugging Face Space, everything runs in the browser** (free; Gradio Spaces need PRO, HTTP 402):
+   https://huggingface.co/spaces/redorigins2/which-ai-wrote-this ; model repo `redorigins2/which-ai-wrote-this-roberta`
+   (fp32 weights + `onnx/model_quantized.onnx`, int8, 125 MB). Full ensemble: n-gram model ported to JavaScript
+   (`web/featurizer.js`), roberta via transformers.js 4.3.2 (WASM, ~2.5 s a text), per-word highlights from the
+   n-gram model's coefficients, all warnings and limitations on the page (numbers read from `data/meta.json`).
+   Checks: JS vs Python on 151 texts (masked text identical, baseline scores within 2e-8, per-word attribution within
+   1e-8, `web/test/parity.html`); token ids equal on 40 texts; end-to-end page vs Python on 24 texts: same top class 24/24,
+   probabilities within 0.02 (the browser's int8 kernels differ a little from onnxruntime's); live Space checked with
+   `tests/live_check.py`. int8 roberta costs nothing at ensemble level on the test split: 58.23% / 0.6182 vs 58.17% /
+   0.6172 fp32 (roberta alone 48.9 vs 49.6%; same ensemble answer on 96.5% of texts). Findings that shaped the page:
+   the single full-text model is much worse on short text than the per-length ensembles (first 25/50/100/150 words:
+   22.5 / 30.3 / 40.5 / 47.7% vs 33.7 / 38.9 / 46.2 / 52.1%; routing by length to per-length models would recover that,
+   untried); top-score bins are well ordered on test (about 31% right below 0.3, 96% above 0.7), so the page quotes the
+   bin instead of calling scores probabilities. Rebuild: fit/export with `build_demo.py`, `build_web.py`, then upload
+   `web/` (index.html, js, css, `data/`, a static-sdk README) to the Space; run the browser tests with
+   `tests/web_server.py` + `tests/run_web_test.sh parity|roberta|e2e` (headless Chrome, results POSTed back).
 7. Write-up/README in first person; resume bullet with real numbers.
 
 ## Gotchas learned the hard way
+- **Known issue: "may" becomes `[DATE]`.** `DATE_RE` in `src/clean.py` is case-insensitive and lists "May", so
+  the ordinary verb "may" is masked as `[DATE]` in every source (at least 826 of 10,291 texts). Equal across
+  sources and no measurable effect on accuracy (raw vs masked: baseline 54.7 vs 54.2%, ensemble 58.2 vs 58.0%), but it
+  hides a real stylistic habit and makes `[DATE]` a very common token. Fixing it means re-running everything
+  downstream, so it is only documented (also on the demo page).
+- Hugging Face: Gradio/Docker Spaces need a PRO subscription on free accounts (HTTP 402 on repo creation);
+  static Spaces and model repos are free.
+- transformers.js (4.3.2) truncates to `max_length` but drops the closing `</s>`, unlike Python; `web/roberta.js`
+  truncates by hand (511 tokens + `</s>`). sklearn lowercases the whole text BEFORE tokenising (matters for "İ"):
+  the JS port and `demo/detector.py` lowercase each word first.
+- Headless Chrome `--dump-dom --virtual-time-budget` does not wait for real network/WASM work: have test pages POST
+  their result to `tests/web_server.py` instead (or drive Chrome over the DevTools protocol).
 - Kaggle: pick **GPU T4 x2**, never P100 (vLLM unsupported). Committed runs can sit in
   the queue for hours; interactive sessions start fast but their files vanish when the
   session stops, so always zip and download first.

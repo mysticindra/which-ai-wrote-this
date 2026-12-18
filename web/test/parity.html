@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><title>parity</title><pre id="result">running</pre>
+<script type="module">
+import { loadNgramModel, mask } from "../featurizer.js";
+const out = document.getElementById("result");
+const post = (o) => fetch("/report/parity", { method: "POST", body: typeof o === "string" ? o : JSON.stringify(o) });
+try {
+  const model = await loadNgramModel("../data");
+  const ref = await (await fetch("reference.json")).json();
+  let maskBad = 0, scoreMax = 0, attrMax = 0, linMax = 0, nWordsBad = 0, ngramBad = 0, attrN = 0;
+  const bad = []; const diffs = [];
+  for (const r of ref) {
+    const m = mask(r.raw.trim());
+    if (m !== r.masked) { maskBad++; bad.push(["mask", r.raw.slice(0, 60)]); }
+    const s = model.scores(r.masked);
+    let d = 0; for (let c = 0; c < s.length; c++) d = Math.max(d, Math.abs(s[c] - r.scores[c]));
+    scoreMax = Math.max(scoreMax, d); if (d > 1e-5) diffs.push([d, r.raw.slice(0, 70)]);
+    for (const [c, a] of Object.entries(r.attr)) {
+      const t = model.attribute(r.masked, +c);
+      attrN++;
+      if (t.words.length !== a.n_words) { nWordsBad++; bad.push(["nwords", r.raw.slice(0, 60), t.words.length, a.n_words]); continue; }
+      let mx = 0, sum = 0;
+      t.scores.forEach((v, i) => { mx = Math.max(mx, Math.abs(v - a.word_scores[i])); sum += v; });
+      attrMax = Math.max(attrMax, mx);
+      linMax = Math.max(linMax, Math.abs(sum - (s[+c] - model.intercept[+c])));
+      for (let k = 0; k < a.top_ngrams.length; k++) {
+        if (Math.abs(t.ngrams[k][1] - a.top_ngrams[k][1]) > 1e-6) { ngramBad++; bad.push(["ngram", r.raw.slice(0, 40), k, t.ngrams[k], a.top_ngrams[k]]); break; }
+      }
+    }
+  }
+  out.textContent = JSON.stringify({ texts: ref.length, attrChecks: attrN, maskMismatch: maskBad, maxScoreDiff: scoreMax,
+    wordCountMismatch: nWordsBad, maxWordScoreDiff: attrMax, maxSumVsLinear: linMax, topNgramMismatch: ngramBad, nScoreDiffTexts: diffs.length, diffs: diffs.slice(0, 12), bad: bad.slice(0, 2) }, null, 1);
+post(out.textContent);
+} catch (e) { out.textContent = "ERROR " + e.stack; post(out.textContent); }
+</script>
